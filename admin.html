@@ -20,6 +20,9 @@
   button.act.warn { background: #a33a3a; }
   button.act.quiet { background: #e6eaf1; color: #1d2433; }
   input, select { padding: 8px 10px; font-size: 1rem; border: 1px solid #c9ced9; border-radius: 6px; box-sizing: border-box; }
+  /* checkboxes: a small box, the label text beside it (right of the box in RTL) */
+  label.check { display: flex; align-items: center; justify-content: flex-start; direction: rtl; gap: 8px; font-weight: 400; margin: 6px 0; }
+  input[type=checkbox] { width: auto; padding: 0; margin: 0; flex: none; border: 0; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
   .muted { color: #6b7385; font-size: .9rem; }
   .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #e6eaf1; font-size: .85rem; }
