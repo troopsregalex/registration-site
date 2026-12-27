@@ -327,7 +327,23 @@ function lockedTeams() {
   rowsOf('submissions').forEach(x => { if (ACTIVE_BATCH.includes(x.status)) arr(x.teamIds).forEach(id => { out[id] = true; }); });
   return out;
 }
-async function dashChecks() { const c = await api('teamCheck'); DASH.checks = c.checks; DASH.bands = c.bands; }
+async function dashChecks() {
+  const c = await api('teamCheck'); DASH.checks = c.checks; DASH.bands = c.bands;
+  /* the teams whose forms the admin has sent: they can download their .docx */
+  DASH.formsSent = new Set((await api('teamFormsSent')).teamIds || []);
+}
+function saveB64(b64, name, mime) {
+  const bin = atob(b64), u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([u], { type: mime })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button[data-forms]'); if (!b) return;
+  try { const f = await api('teamForms', { teamId: b.dataset.forms }); saveB64(f.b64, f.name, f.mime); }
+  catch (err) { msg(explain(err), false); }
+});
 async function dashLoad() {
   const r = await api('load');
   DASH.rev = r.rev; DASH.rows = { teams: {}, members: {}, leaders: {}, submissions: {}, settings: {} };
@@ -370,6 +386,7 @@ function dashRender() {
       <label class="pick"><input type="checkbox" class="teamPick" data-team="${esc(t.id)}" ${isLocked ? 'disabled' : ''} ${UNPICKED.has(t.id) ? '' : 'checked'}> إرسال هذا الفريق</label>
       <h3>${esc(t.stage)} — فريق ${esc(t.number)} <span class="badge">${ms.length} عضو</span>
         ${isLocked ? '<span class="badge">مرسل للتسجيل</span>' : ''}</h3>
+      ${DASH.formsSent && DASH.formsSent.has(t.id) ? `<p><button class="act" type="button" data-forms="${esc(t.id)}">تنزيل الاستمارات</button></p>` : ''}
       ${isLocked ? `<div class="muted">القادة: ${names.length ? names.map(esc).join('، ') : 'لم يُختر قائد'}</div>`
         : `<div class="slots"><span class="muted">يحتاج: ${esc(needLabelOf(need))}</span> ${slotHtml}${need > 3 ? ` <span class="muted">(يحتاج ${need} قادة، الحقول ٣ فقط)</span>` : ''}</div>`}
       ${checks.map(c => `<div class="chk ${c.level}">${c.level === 'e' ? '✖' : '⚠'} ${esc(c.text)}</div>`).join('')}

@@ -281,11 +281,12 @@ async function loadQueue() {
         /* the batch is read in full first (مراجعة), then approved there; the forms are downloaded once approved */
         const rev = `<button class="act" data-act="review" data-id="${esc(b.id)}" data-ws="${esc(b.workspaceId)}" data-status="${esc(b.status)}">مراجعة</button>`;
         const dl = ['approved', 'stamped', 'ready', 'picked_up'].includes(b.status) ? `<button class="act quiet" data-act="dl" data-id="${esc(b.id)}" data-ws="${esc(b.workspaceId)}">تنزيل الاستمارات (docx)</button>` : '';
+        const send = ['approved', 'stamped', 'ready', 'picked_up'].includes(b.status) ? `<button class="act" data-act="send" data-id="${esc(b.id)}" data-ws="${esc(b.workspaceId)}">إرسال للفريق</button>` : '';
         const btn = b.needs in NEEDS && b.needs !== 'approve' ? `<button class="act" data-step="${esc(b.needs)}" data-id="${esc(b.id)}" data-ws="${esc(b.workspaceId)}">${NEEDS[b.needs]}</button>` : '';
         const ret = `<button class="act warn" data-step="return" data-id="${esc(b.id)}" data-ws="${esc(b.workspaceId)}">إرجاع</button>`;
         return `<tr><td>${esc(b.workspaceName)}</td><td>${esc(b.regYear)}</td><td>${esc(AFF[b.gender] || b.gender)}</td><td>${esc(b.teams)}</td>
           <td>${esc(STATUS[b.status] || b.status)}${b.printedAt ? ' <span class="badge">مطبوعة</span>' : ''}</td>
-          <td><span class="badge ${b.daysLeft <= 30 ? 'urgent' : ''}">${esc(b.needs)}</span></td><td>${rev} ${dl} ${btn} ${ret}</td></tr>`;
+          <td><span class="badge ${b.daysLeft <= 30 ? 'urgent' : ''}">${esc(b.needs)}</span></td><td>${rev} ${dl} ${send} ${btn} ${ret}</td></tr>`;
       }).join('') + '</tbody></table>';
   } catch (e) { $('queue').innerHTML = `<p class="muted">${esc(explain(e))}</p>`; }
 }
@@ -295,6 +296,14 @@ function saveB64(b64, name, mime) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([u], { type: mime })); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
+}
+/* the forms go to the troop: its teams can download their own .docx (the teams stay locked) */
+async function sendForms(ws, id) {
+  try {
+    await api('batchSendForms', { workspaceId: ws, submissionId: id });
+    msg('تم إرسال الاستمارات للفريق.', true);
+    await loadQueue();
+  } catch (e) { msg(explain(e), false); }
 }
 async function downloadForms(ws, id) {
   try {
@@ -321,9 +330,10 @@ async function openReview(ws, id, status) {
       '</tbody></table></div>').join('');
     const approve = status === 'submitted' ? '<button class="act" type="button" data-act="approveReview">موافقة وإنشاء الاستمارات</button>' : '';
     const dl = r.forms ? '<button class="act quiet" type="button" data-act="dlReview">تنزيل الاستمارات (docx)</button>' : '';
+    const send = r.forms && !r.forms.sent ? '<button class="act" type="button" data-act="sendReview">إرسال للفريق</button>' : r.forms && r.forms.sent ? '<span class="badge">مرسلة للفريق</span>' : '';
     panel.innerHTML = `<h2 style="margin-top:0">مراجعة الدفعة — ${esc(AFF[r.gender] || r.gender)} ${esc(r.regYear)}</h2>
       <p class="muted">اسم الفريق: ${esc(tf.teamName || '—')} · القطاع: ${esc(tf.sector || '—')} · الهيئة: ${esc(tf.body || '—')} · المقر: ${esc(tf.hq || '—')}</p>
-      <p>${approve} ${dl} <button class="act quiet" type="button" data-act="closeReview">إغلاق</button></p>
+      <p>${approve} ${dl} ${send} <button class="act quiet" type="button" data-act="closeReview">إغلاق</button></p>
       <p class="muted">عدد الفرق: ${r.teams.length}</p>${teams}`;
   } catch (err) { panel.innerHTML = `<p class="muted">${esc(explain(err))}</p>`; }
 }
@@ -332,6 +342,7 @@ $('review').addEventListener('click', async e => {
   const panel = $('review'), ws = panel.dataset.ws, id = panel.dataset.id;
   if (b.dataset.act === 'closeReview') { panel.classList.add('hidden'); return; }
   if (b.dataset.act === 'dlReview') { downloadForms(ws, id); return; }
+  if (b.dataset.act === 'sendReview') { await sendForms(ws, id); await openReview(ws, id, 'approved'); return; }
   if (b.dataset.act === 'approveReview') {
     try {
       await api('reviewStep', { workspaceId: ws, submissionId: id, step: 'approve' });
@@ -346,6 +357,7 @@ $('queue').addEventListener('click', async e => {
   if (d) {
     if (d.dataset.act === 'review') openReview(d.dataset.ws, d.dataset.id, d.dataset.status);
     if (d.dataset.act === 'dl') downloadForms(d.dataset.ws, d.dataset.id);
+    if (d.dataset.act === 'send') sendForms(d.dataset.ws, d.dataset.id);
     return;
   }
   const b = e.target.closest('button[data-step]'); if (!b) return;
