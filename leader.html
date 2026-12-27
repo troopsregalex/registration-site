@@ -120,15 +120,6 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
       </div>
     </fieldset>
 
-    <fieldset>
-      <legend>الدورات <span class="hint">(حتى دورتين)</span></legend>
-      <div id="studies"></div>
-    </fieldset>
-
-    <fieldset>
-      <legend>المعسكرات <span class="hint">(حتى معسكرين)</span></legend>
-      <div id="camps"></div>
-    </fieldset>
 
     <fieldset>
       <legend>المرفقات</legend>
@@ -306,35 +297,6 @@ document.addEventListener('click', async e => {
   } catch (err) { show('تعذرت قراءة الصورة. جرّب صورة أخرى.', false); }
 });
 
-/* the two rows of studies and camps */
-/* dropdown lists as in the Word form (same texts, so the form can write them as they are) */
-const FORM_LISTS = {
-  sector: ['قطاع حكومى', 'قطاع خاص', 'قطاع عام', 'قطاع أعمال', 'لا يوجد', 'بالمعاش'],
-  scoutQual: ['لا يوجد', 'تحت التأهيل', 'الأولية', 'مساعد قائد وحده كشفية', 'قائد وحده كشفية (الخشبية)', 'مساعد قائد تدريب كشفي (الأهلية)', 'قائد تدريب كشفي (الدولية)'],
-  study: ['لا يوجد', 'الأولية', 'دراسة مساعد قائد وحده كشفية', 'دراسة قائد وحده كشفية (الخشبية)', 'دراسة مساعد قائد التدريب كشفى (الأهلية)', 'دراسة قائد تدريب كشفى (الدولية)']
-};
-const optHtml = list => '<option value="">— اختر —</option>' + list.map(x => `<option>${esc(x)}</option>`).join('');
-$('jobSector').innerHTML = optHtml(FORM_LISTS.sector);
-$('scoutQual').innerHTML = optHtml(FORM_LISTS.scoutQual);
-function rowsHtml(prefix, labels, count) {
-  return Array.from({ length: count }, (_, i) => `<div class="row3">` +
-    labels.map((l, j) => l.opts
-      ? `<select id="${prefix}${i}_${j}" aria-label="${esc(l.p)}">${optHtml(l.opts)}</select>`
-      : `<input id="${prefix}${i}_${j}" placeholder="${esc(l.p)}" ${l.t ? 'type="date"' : ''} maxlength="160" aria-label="${esc(l.p)}">`).join('') +
-    `</div>`).join('');
-}
-$('studies').innerHTML = rowsHtml('st', [{ p: 'الدورة', opts: FORM_LISTS.study }, { p: 'التاريخ', t: 'date' }, { p: 'الجهة / المكان' }], 2);
-$('camps').innerHTML = rowsHtml('cm', [{ p: 'اسم المعسكر' }, { p: 'التاريخ', t: 'date' }, { p: 'المكان' }], 2);
-function collectRows(prefix, keys) {
-  const out = [];
-  for (let i = 0; i < 2; i++) {
-    const row = {}; let any = false;
-    keys.forEach((k, j) => { row[k] = $(prefix + i + '_' + j).value.trim(); if (row[k]) any = true; });
-    if (any) out.push(row);
-  }
-  return out;
-}
-
 async function loadTroops() {
   try {
     const { troops } = await call('troopList');
@@ -367,7 +329,6 @@ $('leaderForm').addEventListener('submit', async e => {
       workspaceId, gender, nameAr, nameEn: v('nameEn'), nid, idIssueDate: v('idIssueDate'), birthPlace: v('birthPlace'),
       address: v('address'), mobile, phone: v('phone'), emailPersonal: v('emailPersonal'), job: v('job'), jobSector: v('jobSector'),
       qualification: v('qualification'), qualDate: v('qualDate'), gradFrom: v('gradFrom'), scoutQual: v('scoutQual'), scoutQualDate: v('scoutQualDate'),
-      studies: collectRows('st', ['course', 'date', 'place']), camps: collectRows('cm', ['name', 'date', 'place'])
     }, files);
     if (!files.scoutQualCert) delete data.scoutQualCert;
     await call('leaderRequestSubmit', data);

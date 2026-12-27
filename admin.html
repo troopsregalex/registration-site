@@ -314,7 +314,7 @@ async function openReview(ws, id, status) {
       ${(t.leaders || []).map(l => `<details open style="margin:6px 0"><summary><b>${esc(l.role)}: ${esc(l.nameAr || '—')}</b>${l.nameEn ? ' <span class="muted" dir="ltr">' + esc(l.nameEn) + '</span>' : ''}</summary>
         <dl class="ldet">${[['الرقم القومى', l.nid, 1], ['الموبايل', l.mobile, 1], ['التليفون', l.phone, 1], ['العنوان', l.address], ['محل الميلاد', l.birthPlace], ['تاريخ إصدار البطاقة', l.idIssueDate], ['البريد الشخصى', l.emailPersonal, 1],
           ['الوظيفة', l.job], ['القطاع', l.jobSector], ['المؤهل', l.qualification], ['تاريخ المؤهل', l.qualDate], ['جهة التخرج', l.gradFrom], ['آخر إجازة كشفية', l.scoutQual], ['تاريخ الإجازة', l.scoutQualDate], ['الفرقة', l.troop], ['الهيئة المشرفة', l.body],
-          ['الدورات', (l.studies || []).map(x => [x.course, x.date, x.place].filter(Boolean).join(' - ')).join(' ، ')], ['المعسكرات', (l.camps || []).map(x => [x.name, x.date, x.place].filter(Boolean).join(' - ')).join(' ، ')], ['الصورة', l.hasPhoto ? 'مرفقة' : 'لا توجد']]
+          ['الصورة', l.hasPhoto ? 'مرفقة' : 'لا توجد']]
           .filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd${/\d{6}/.test(v) ? ' dir="ltr"' : ''}>${esc(v)}</dd>`).join('')}</dl></details>`).join('') || '<p class="muted">لم يُختر قائد</p>'}
       <table><thead><tr><th>الاسم</th><th>الرقم القومى</th><th>الموبايل</th></tr></thead><tbody>` +
       t.members.map(m => `<tr><td>${esc(m.name)}</td><td dir="ltr">${esc(m.nid)}</td><td dir="ltr">${esc(m.mobile)}</td></tr>`).join('') +
