@@ -94,6 +94,20 @@
     <section id="tab-troops" class="card hidden">
       <h2 style="margin-top:0">الفرق</h2>
       <button class="act" type="button" id="btnNewTroop">＋ إنشاء فريق</button>
+      <div id="editBox" class="hidden">
+        <h3>تعديل الفريق</h3>
+        <form id="editForm" novalidate>
+          <input type="hidden" id="eId">
+          <div class="row"><label>اسم الفريق <input id="eName" required maxlength="80"></label>
+            <label>الكنيسة <select id="eChurch"></select></label></div>
+          <div class="row"><label>نوع الهيئة <select id="eSponsorType"></select></label>
+            <label>اسم الهيئة المشرفة <input id="eSponsorName" required maxlength="160"></label></div>
+          <div class="row"><label>عنوان الهيئة المشرفة <input id="eSponsorAddress" required maxlength="300" style="min-width:320px"></label></div>
+          <div class="row" id="eAffs"></div>
+          <button class="act" type="submit">حفظ التعديل</button>
+          <button class="act quiet" type="button" id="eCancel">إلغاء</button>
+        </form>
+      </div>
       <details class="sponsors">
         <summary>الهيئات المشرفة (خيارات إنشاء الفريق)</summary>
         <div id="sponsorRows"></div>
@@ -430,6 +444,7 @@ $('churchForm').addEventListener('submit', async e => {
 async function loadTroops() {
   try {
     const w = await api('platformLoad');
+    TROOPS = w.workspaces;
     const logins = w.logins.filter(l => l.role === 'workspace');
     if (!w.workspaces.length) { $('troops').innerHTML = '<p class="muted">لا توجد فرق بعد.</p>'; return; }
     $('troops').innerHTML = `<table><thead><tr><th>الفريق</th><th>الكنيسة</th><th>الهيئة المشرفة</th><th>الجمعية</th><th>المستخدم</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>` +
@@ -438,14 +453,21 @@ async function loadTroops() {
         return `<tr><td>${esc(x.name)}</td><td>${esc(x.church)}</td><td>${esc(x.sponsorType)}: ${esc(x.sponsorName)}<br><span class="muted">${esc(x.sponsorAddress)}</span></td>
           <td>${(x.affiliations || []).map(c => esc(AFF[c] || c)).join(' + ')}</td><td dir="ltr">${esc(login ? login.username : '')}</td>
           <td>${x.status === 'active' ? 'فعال' : 'موقوف'}</td>
-          <td><button class="act quiet" data-t="pin" data-u="${esc(login ? login.username : '')}">رقم سرى جديد</button>
-          <button class="act ${x.status === 'active' ? 'warn' : ''}" data-t="${x.status === 'active' ? 'disable' : 'enable'}" data-id="${esc(x.id)}">${x.status === 'active' ? 'إيقاف' : 'تفعيل'}</button></td></tr>`;
+          <td><button class="act quiet" data-t="edit" data-id="${esc(x.id)}">تعديل</button>
+          <button class="act quiet" data-t="pin" data-u="${esc(login ? login.username : '')}">رقم سرى جديد</button>
+          <button class="act ${x.status === 'active' ? 'warn' : ''}" data-t="${x.status === 'active' ? 'disable' : 'enable'}" data-id="${esc(x.id)}">${x.status === 'active' ? 'إيقاف' : 'تفعيل'}</button>
+          <button class="act warn" data-t="delete" data-id="${esc(x.id)}" data-name="${esc(x.name)}">حذف</button></td></tr>`;
       }).join('') + '</tbody></table>';
   } catch (e) { $('troops').innerHTML = `<p class="muted">${esc(explain(e))}</p>`; }
 }
 $('troops').addEventListener('click', async e => {
   const b = e.target.closest('button[data-t]'); if (!b) return;
   try {
+    if (b.dataset.t === 'edit') return openEdit(b.dataset.id);
+    if (b.dataset.t === 'delete') {
+      if (!confirm('حذف الفريق «' + b.dataset.name + '»؟ يتوقف دخوله ويختفى من القائمة، وتبقى بياناته فى Drive.')) return;
+      await api('wsDelete', { workspaceId: b.dataset.id }); msg('تم حذف الفريق.', true); return loadTroops();
+    }
     if (b.dataset.t === 'pin') {
       const pin = prompt('الرقم السرى الجديد (6 أرقام على الأقل):'); if (!pin) return;
       await api('wsResetPin', { username: b.dataset.u, pin });
@@ -455,6 +477,39 @@ $('troops').addEventListener('click', async e => {
     msg('تم.', true); loadTroops();
   } catch (err) { msg(explain(err), false); }
 });
+/* ---- edit a troop ---- */
+let TROOPS = [];
+async function openEdit(id) {
+  const x = TROOPS.find(t => t.id === id); if (!x) return;
+  try { CHURCHES = (await api('churchesAdmin')).churches; } catch (err) { msg(explain(err), false); }
+  $('editBox').classList.remove('hidden');
+  $('eId').value = x.id; $('eName').value = x.name || ''; $('eSponsorName').value = x.sponsorName || '';
+  $('eSponsorAddress').value = x.sponsorAddress || '';
+  $('eSponsorType').innerHTML = SPONSOR_TYPES.map(t => `<option value="${esc(t)}" ${t === x.sponsorType ? 'selected' : ''}>${esc(t)}</option>`).join('');
+  $('eAffs').innerHTML = '<span class="muted">الجمعية:</span> ' + ['M', 'F', 'Y', 'A'].map(c =>
+    `<label><input type="checkbox" class="eAff" value="${c}" ${(x.affiliations || []).includes(c) ? 'checked' : ''}> ${esc(AFF[c])}</label>`).join(' ');
+  const names = [...new Set([...(CHURCHES || []).map(c => c.church), x.church].filter(Boolean))];
+  $('eChurch').innerHTML = names.map(n => `<option value="${esc(n)}" ${n === x.church ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  $('editBox').scrollIntoView({ behavior: 'smooth' });
+}
+$('eCancel').addEventListener('click', () => $('editBox').classList.add('hidden'));
+$('editForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const affs = [...document.querySelectorAll('.eAff:checked')].map(x => x.value);
+  const need = [];
+  if (!$('eName').value.trim()) need.push('اسم الفريق');
+  if (!$('eSponsorName').value.trim()) need.push('اسم الهيئة المشرفة');
+  if (!$('eSponsorAddress').value.trim()) need.push('عنوان الهيئة المشرفة');
+  if (!affs.length) need.push('الجمعية');
+  if (need.length) { msg('ناقص أو غير صحيح: ' + need.join('، '), false); return; }
+  try {
+    await api('wsUpdate', { workspaceId: $('eId').value, name: $('eName').value.trim(), church: $('eChurch').value,
+      sponsorType: $('eSponsorType').value, sponsorName: $('eSponsorName').value.trim(),
+      sponsorAddress: $('eSponsorAddress').value.trim(), affiliations: affs });
+    $('editBox').classList.add('hidden'); msg('تم حفظ التعديل.', true); loadTroops();
+  } catch (err) { msg(explain(err), false); }
+});
+
 $('rebuild').addEventListener('click', async () => {
   $('rebuildMsg').textContent = 'جاري...';
   try { const r = await api('rebuildIndex'); $('rebuildMsg').textContent = 'تم: ' + r.batches + ' دفعة.'; }
