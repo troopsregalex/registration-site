@@ -94,6 +94,14 @@
     <section id="tab-troops" class="card hidden">
       <h2 style="margin-top:0">الفرق</h2>
       <button class="act" type="button" id="btnNewTroop">＋ إنشاء فريق</button>
+      <details class="sponsors">
+        <summary>الهيئات المشرفة (خيارات إنشاء الفريق)</summary>
+        <div id="sponsorRows"></div>
+        <form id="sponsorForm" class="row">
+          <label>اسم جديد <input id="spName" required maxlength="160" style="min-width:280px"></label>
+          <button class="act" type="submit">إضافة</button>
+        </form>
+      </details>
       <div id="createBox" class="hidden">
         <h3 id="cTitle">إنشاء فريق</h3>
         <form id="createForm">
@@ -102,7 +110,9 @@
             <label>الكنيسة <select id="cChurch" required></select></label></div>
           <div class="row"><label>نوع الهيئة
             <select id="cSponsorType" required></select></label></div>
-          <div class="row"><label>اسم الهيئة المشرفة <input id="cSponsorName" required maxlength="160"></label></div>
+          <div class="row"><label class="check"><input type="checkbox" id="cOwnAssoc"> لدينا جمعية أهلية</label></div>
+          <div class="row" id="cPickWrap"><label>الهيئة المشرفة <select id="cSponsorPick" required></select></label></div>
+          <div class="row hidden" id="cOwnWrap"><label>اسم الجمعية الأهلية <input id="cSponsorOwn" maxlength="160" style="min-width:320px"></label></div>
           <div class="row"><label>عنوان الهيئة المشرفة <input id="cSponsorAddress" required maxlength="300" style="min-width:320px"></label></div>
           <div class="row" id="cAffs"></div>
           <div class="row"><label>اسم مستخدم الفريق <input id="cUser" required maxlength="60" autocomplete="off"></label>
@@ -252,7 +262,8 @@ async function openCreate(q) {
   $('cTitle').textContent = q ? 'إنشاء فريق من الطلب' : 'إنشاء فريق جديد';
   $('cRequest').value = q ? q.id : '';
   $('cName').value = q ? q.group : '';
-  $('cSponsorName').value = ''; $('cSponsorAddress').value = '';
+  $('cSponsorOwn').value = ''; $('cOwnAssoc').checked = false; showOwn(); $('cSponsorAddress').value = '';
+  loadSponsorChoices();
   $('cUser').value = ''; $('cPin').value = '';
   const want = q ? (q.associations || []) : [];
   $('cAffs').innerHTML = '<span class="muted">الجمعية:</span> ' + ['M', 'F', 'Y', 'A'].map(c =>
@@ -267,15 +278,49 @@ async function openCreate(q) {
   $('createBox').scrollIntoView({ behavior: 'smooth' });
 }
 $('btnNewTroop').addEventListener('click', () => openCreate(null));
+const ownAssoc = () => $('cOwnAssoc').checked;
+function showOwn() { $('cOwnWrap').classList.toggle('hidden', !ownAssoc()); $('cPickWrap').classList.toggle('hidden', ownAssoc()); }
+$('cOwnAssoc').addEventListener('change', showOwn);
+
+/* the names for a new troop's sponsor (active ones), and the admin's list to edit */
+let SPONSORS = [];
+async function loadSponsorChoices() {
+  try {
+    SPONSORS = (await api('sponsorsList')).sponsors;
+    const active = SPONSORS.filter(x => x.status === 'active');
+    $('cSponsorPick').innerHTML = active.map(x => `<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('') || '<option value="">لا توجد أسماء</option>';
+    renderSponsors();
+  } catch (err) { msg(explain(err), false); }
+}
+function renderSponsors() {
+  $('sponsorRows').innerHTML = SPONSORS.length ? `<table><thead><tr><th>الاسم</th><th>الحالة</th><th></th></tr></thead><tbody>` +
+    SPONSORS.map(x => `<tr><td>${esc(x.name)}</td><td>${x.status === 'active' ? 'ظاهر' : '<span class="muted">مخفى</span>'}</td>
+      <td><button class="act quiet" type="button" data-sp="${esc(x.id)}" data-st="${x.status === 'active' ? 'disabled' : 'active'}">${x.status === 'active' ? 'إخفاء' : 'إظهار'}</button></td></tr>`).join('') + '</tbody></table>'
+    : '<p class="muted">لا توجد أسماء.</p>';
+}
+$('sponsorRows').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-sp]'); if (!b) return;
+  try { await api('sponsorSetStatus', { id: b.dataset.sp, status: b.dataset.st }); loadSponsorChoices(); }
+  catch (err) { msg(explain(err), false); }
+});
+$('sponsorForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  try {
+    await api('sponsorAdd', { name: $('spName').value.trim() });
+    $('spName').value = ''; msg('تمت إضافة الاسم.', true); loadSponsorChoices();
+  } catch (err) { const m = String(err.message || ''); msg(m === 'DUPLICATE' ? 'هذا الاسم موجود بالفعل.' : explain(err), false); }
+});
+loadSponsorChoices();
 $('cCancel').addEventListener('click', () => $('createBox').classList.add('hidden'));
 $('createForm').addEventListener('submit', async e => {
   e.preventDefault();
   const q = window.REQS.find(x => x.id === $('cRequest').value) || null;
   const affs = [...document.querySelectorAll('.cAff:checked')].map(x => x.value);
   if (!$('cChurch').value) { msg('اختر الكنيسة.', false); return; }
+  if (ownAssoc() && !$('cSponsorOwn').value.trim()) { msg('اكتب اسم الجمعية الأهلية.', false); return; }
   try {
     const made = await api('wsCreate', { name: $('cName').value.trim(), church: $('cChurch').value, sponsorType: $('cSponsorType').value,
-      sponsorName: $('cSponsorName').value.trim(), sponsorAddress: $('cSponsorAddress').value.trim(), affiliations: affs,
+      sponsorName: ownAssoc() ? $('cSponsorOwn').value.trim() : $('cSponsorPick').value, sponsorAddress: $('cSponsorAddress').value.trim(), affiliations: affs,
       username: $('cUser').value.trim(), pin: $('cPin').value, loginName: $('cName').value.trim() });
     if (q) await api('requestSet', { id: q.id, status: 'created', workspaceId: made.workspaceId });
     msg('تم إنشاء الفريق.', true); $('createBox').classList.add('hidden'); if (q) loadRequests(); loadTroops();
