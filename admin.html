@@ -9,6 +9,8 @@
   header { background: #1f5c99; color: #fff; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   header h1 { font-size: 1.2rem; margin: 0; }
   nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ldet { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 4px 0 8px; }
+  .ldet dt { color: #5b6573; } .ldet dd { margin: 0; }
   nav button { background: transparent; color: #fff; border: 1px solid #ffffff88; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
   nav button.on { background: #fff; color: #1f5c99; font-weight: 700; }
   main { max-width: 1100px; margin: 0 auto; padding: 16px; }
@@ -309,7 +311,11 @@ async function openReview(ws, id, status) {
     const r = await api('batchReview', { workspaceId: ws, submissionId: id });
     const tf = r.teamForm || {};
     const teams = r.teams.map(t => `<div class="card" style="margin:8px 0"><h3 style="margin-top:0">${esc(t.stage)} — فريق ${esc(t.number)} <span class="badge">${t.members.length} عضو</span></h3>
-      <p>القائد: ${esc(t.leader || '—')} · المساعد: ${esc(t.asst1 || '—')}${t.asst2 ? ' · المساعد الثانى: ' + esc(t.asst2) : ''}</p>
+      ${(t.leaders || []).map(l => `<details open style="margin:6px 0"><summary><b>${esc(l.role)}: ${esc(l.nameAr || '—')}</b>${l.nameEn ? ' <span class="muted" dir="ltr">' + esc(l.nameEn) + '</span>' : ''}</summary>
+        <dl class="ldet">${[['الرقم القومى', l.nid, 1], ['الموبايل', l.mobile, 1], ['التليفون', l.phone, 1], ['العنوان', l.address], ['محل الميلاد', l.birthPlace], ['تاريخ إصدار البطاقة', l.idIssueDate], ['البريد الشخصى', l.emailPersonal, 1],
+          ['الوظيفة', l.job], ['القطاع', l.jobSector], ['المؤهل', l.qualification], ['تاريخ المؤهل', l.qualDate], ['جهة التخرج', l.gradFrom], ['آخر إجازة كشفية', l.scoutQual], ['تاريخ الإجازة', l.scoutQualDate], ['الفرقة', l.troop], ['الهيئة المشرفة', l.body],
+          ['الدورات', (l.studies || []).map(x => [x.course, x.date, x.place].filter(Boolean).join(' - ')).join(' ، ')], ['المعسكرات', (l.camps || []).map(x => [x.name, x.date, x.place].filter(Boolean).join(' - ')).join(' ، ')], ['الصورة', l.hasPhoto ? 'مرفقة' : 'لا توجد']]
+          .filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd${/\d{6}/.test(v) ? ' dir="ltr"' : ''}>${esc(v)}</dd>`).join('')}</dl></details>`).join('') || '<p class="muted">لم يُختر قائد</p>'}
       <table><thead><tr><th>الاسم</th><th>الرقم القومى</th><th>الموبايل</th></tr></thead><tbody>` +
       t.members.map(m => `<tr><td>${esc(m.name)}</td><td dir="ltr">${esc(m.nid)}</td><td dir="ltr">${esc(m.mobile)}</td></tr>`).join('') +
       '</tbody></table></div>').join('');
