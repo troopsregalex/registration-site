@@ -49,6 +49,10 @@
   .leader-editor label { display: block; font-size: .9rem; color: #4a5366; margin: 8px 0; }
   @media (max-width: 760px) { .leaders-grid { grid-template-columns: 1fr; } }
   #memTable.hide-details .col-detail { display: none; }
+  /* the name column is kept narrow; the full name shows while the box is focused */
+  #memTable th:nth-child(3), #memTable td:nth-child(3) { width: 9.5em; max-width: 9.5em; }
+  #memTable td:nth-child(3) input { width: 100%; min-width: 0; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+  #memTable td:nth-child(3) input:focus { position: relative; z-index: 2; width: 18em; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
   .team h3 { margin: 0 0 6px; font-size: 1.05rem; }
   .chk { font-size: .9rem; margin: 4px 0; }
   .chk.e { color: #8a1c1c; } .chk.w { color: #7a5200; }
