@@ -55,6 +55,7 @@
       <button data-tab="requests">الطلبات</button>
       <button data-tab="troops">الفرق</button>
       <button data-tab="churches">الكنائس</button>
+      <button data-tab="links">الروابط</button>
       <button id="logout">خروج</button>
     </nav>
   </header>
@@ -86,6 +87,12 @@
           <button class="act quiet" type="button" id="cCancel">إلغاء</button>
         </form>
       </div>
+    </section>
+
+    <section id="tab-links" class="card hidden">
+      <h2 style="margin-top:0">الروابط</h2>
+      <p class="muted">روابط الصفحات الجاهزة للإرسال. اضغط «نسخ» ثم أرسلها.</p>
+      <table><thead><tr><th>الصفحة</th><th>الرابط</th><th></th></tr></thead><tbody id="linkRows"></tbody></table>
     </section>
 
     <section id="tab-churches" class="card hidden">
@@ -173,12 +180,13 @@ async function start() {
 document.querySelectorAll('nav button[data-tab]').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
 function show(tab) {
   document.querySelectorAll('nav button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  ['queue', 'requests', 'troops', 'churches'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== tab));
+  ['queue', 'requests', 'troops', 'churches', 'links'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== tab));
   msg('', true);
   if (tab === 'queue') loadQueue();
   if (tab === 'requests') loadRequests();
   if (tab === 'troops') loadTroops();
   if (tab === 'churches') loadChurches();
+  if (tab === 'links') renderLinks();
 }
 
 /* ---- queue ---- */
@@ -261,6 +269,28 @@ $('createForm').addEventListener('submit', async e => {
     await api('requestSet', { id: q.id, status: 'created', workspaceId: made.workspaceId });
     msg('تم إنشاء الفريق.', true); $('createBox').classList.add('hidden'); loadRequests();
   } catch (err) { msg(explain(err), false); }
+});
+
+/* ---- links ---- */
+const SITE = 'https://troopsregalex.github.io/registration-site/';
+const LINKS = [
+  ['استمارة طلب فريق (للمسؤولين عن الفرق)', SITE],
+  ['تسجيل قائد (للقادة)', SITE + 'leader.html'],
+  ['صفحة الفريق (موافقة القادة)', SITE + 'troop.html'],
+  ['لوحة الإدارة', SITE + 'admin.html'],
+  ['مستودع الكود على GitHub', 'https://github.com/troopsregalex/registration-site']
+];
+function renderLinks() {
+  $('linkRows').innerHTML = LINKS.map(([label, url], i) => `<tr><td>${esc(label)}</td>
+    <td dir="ltr"><a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a></td>
+    <td><button class="act quiet" type="button" data-copy="${i}">نسخ</button></td></tr>`).join('');
+}
+$('linkRows').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-copy]'); if (!b) return;
+  const url = LINKS[+b.dataset.copy][1];
+  try { await navigator.clipboard.writeText(url); b.textContent = 'تم النسخ'; }
+  catch (err) { window.prompt('انسخ الرابط:', url); }
+  setTimeout(() => { b.textContent = 'نسخ'; }, 1500);
 });
 
 /* ---- churches ---- */
