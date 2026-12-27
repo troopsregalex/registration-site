@@ -120,6 +120,7 @@
       <div id="sendBar" class="panel"></div>
       <div id="batches"></div>
       <button class="act" type="button" id="btnNewTeam">＋ فريق جديد</button>
+      <button class="act quiet" type="button" id="btnPlaceMembers" title="يضع الأعضاء الذين بلا فريق فى الفرق الموجودة، ولا ينشئ فرقاً">توزيع أفراد على الفرق</button>
       <button class="act quiet" type="button" id="btnTeamsAll" title="يبنى الفرق حسب قواعد المرحلة، بلا قادة بعد">إنشاء كل الفرق حسب القواعد</button>
       <div id="teamBox" class="panel hidden">
         <h3 style="margin-top:0" id="teamTitle">فريق جديد</h3>
@@ -375,6 +376,16 @@ function openTeam(t) {
   $('teamBox').classList.remove('hidden'); $('teamBox').scrollIntoView({ behavior: 'smooth' });
 }
 $('btnNewTeam').addEventListener('click', () => openTeam(null));
+$('btnPlaceMembers').addEventListener('click', async () => {
+  const b = $('btnPlaceMembers'); b.disabled = true;
+  try {
+    const r = await api('teamsPlace', { regMonth: regMonth(), regYear: regRef().y });
+    await dashSave([]);
+    if (!r.placed && !r.left) msg('كل الأعضاء لهم فرق بالفعل.', true);
+    else msg(`تم وضع ${r.placed} عضو فى الفرق${r.left ? '، و' + r.left + ' بلا فريق لأن الفرق ممتلئة أو غير موجودة' : ''}.`, !r.left);
+  } catch (err) { msg(explain(err), false); }
+  finally { b.disabled = false; }
+});
 $('btnTeamsAll').addEventListener('click', async () => {
   const b = $('btnTeamsAll'); b.disabled = true;
   try {
