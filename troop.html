@@ -201,6 +201,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let token = sessionStorage.getItem('troopToken') || '';
 let LAST_ROWS = null;
+let TROOP_CODE = ''; // the troop's ID (T001 …), set when the troop loads
 
 function msg(text, ok, where) { const m = $(where || 'msg'); m.textContent = text; m.className = 'msg ' + (ok ? 'ok' : 'err'); if (!text) m.className = 'msg'; }
 function explain(e) {
@@ -234,6 +235,7 @@ async function start() {
   const r = await api('load');
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   $('troopName').textContent = r.me.workspace || 'الفريق';
+  TROOP_CODE = r.me.code || '';
   route();
   render(r.rows);
   dashLoad().catch(e => msg(dashErr(e), false));
@@ -427,8 +429,10 @@ $('teamForm').addEventListener('submit', async e => {
   const number = Number($('tNumber').value);
   if (!$('tStage').value || !number) { msg('اختر المرحلة واكتب رقم الفريق.', false); return; }
   try {
-    await dashSave([{ t: 'teams', id, set: { gender: g, stage: $('tStage').value, number, leaderId: $('tLeader').value,
-      assistantId: $('tAsst').value, assistant2Id: $('tAsst2').value } }]);
+    const stage = $('tStage').value, bands = (DASH.bands[g] || []).map(b => b.stage), si = bands.indexOf(stage) + 1;
+    const code = TROOP_CODE ? `${TROOP_CODE}-${g}-${String(si).padStart(2, '0')}-${String(number).padStart(2, '0')}` : '';
+    await dashSave([{ t: 'teams', id, set: { gender: g, stage, number, leaderId: $('tLeader').value,
+      assistantId: $('tAsst').value, assistant2Id: $('tAsst2').value, code } }]);
     $('teamBox').classList.add('hidden'); msg('تم حفظ الفريق.', true);
   } catch (err) { msg(dashErr(err), false); }
 });
