@@ -139,6 +139,7 @@
           <button class="act quiet" type="button" id="cCancel">إلغاء</button>
         </form>
       </div>
+      <div id="approvedBox"></div>
       <div id="troops"></div>
       <div id="importPanel" class="card hidden">
         <h3 style="margin-top:0">استيراد أعضاء: <span id="impName"></span></h3>
@@ -538,7 +539,23 @@ $('churchForm').addEventListener('submit', async e => {
 });
 
 /* ---- troops ---- */
+/* requests the admin has approved but not yet turned into a troop: they wait here until «إنشاء الفريق» */
+async function loadApproved() {
+  try {
+    const r = await api('requestsList');
+    window.REQS = r.requests;
+    const ap = r.requests.filter(q => q.status === 'approved');
+    $('approvedBox').innerHTML = ap.length ? '<div class="panel"><h3 style="margin-top:0">طلبات معتمدة بانتظار إنشاء الفريق</h3>' +
+      ap.map(q => `<div class="row" style="justify-content:space-between"><span>${esc(q.group)} — ${esc(q.church)}</span>
+        <button class="act" data-approved="${esc(q.id)}">إنشاء الفريق</button></div>`).join('') + '</div>' : '';
+  } catch (e) { $('approvedBox').innerHTML = ''; }
+}
+$('approvedBox').addEventListener('click', e => {
+  const b = e.target.closest('button[data-approved]'); if (!b) return;
+  openCreate((window.REQS || []).find(x => x.id === b.dataset.approved));
+});
 async function loadTroops() {
+  loadApproved();
   try {
     const w = await api('platformLoad');
     TROOPS = w.workspaces;
