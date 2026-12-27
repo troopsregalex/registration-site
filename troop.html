@@ -29,6 +29,21 @@
   .gtabs button.on { background: #1f5c99; color: #fff; }
   .team { border: 1px solid #d9dde4; border-radius: 10px; padding: 12px; margin: 10px 0; }
   .team.locked { background: #f4f6fa; }
+  .pane-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+  .pane-head h3 { margin: 0; }
+  .pane-head .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .pane-head input[type=search] { width: 220px; }
+  .pane-head select { padding: 8px; border: 1px solid #c9ced9; border-radius: 8px; }
+  #memBody input[type=text], #memBody input:not([type]) { padding: 6px 8px; font-size: .92rem; }
+  #memBody select { padding: 6px; font-size: .92rem; border: 1px solid #c9ced9; border-radius: 6px; }
+  .leaders-grid { display: grid; grid-template-columns: 260px 1fr; gap: 12px; }
+  .leader-list { border: 1px solid #d9dde4; border-radius: 10px; max-height: 70vh; overflow: auto; }
+  .leader-list button { display: block; width: 100%; text-align: right; padding: 8px 10px; border: 0; border-bottom: 1px solid #eef0f4; background: #fff; cursor: pointer; font: inherit; }
+  .leader-list button[aria-current=true] { background: #e8f0fa; }
+  .tag { display: inline-block; font-size: .8rem; padding: 1px 6px; border-radius: 8px; background: #fff3d6; color: #7a5200; margin-inline-start: 4px; }
+  .leader-editor { border: 1px solid #d9dde4; border-radius: 10px; padding: 12px; }
+  .leader-editor label { display: block; font-size: .9rem; color: #4a5366; margin: 8px 0; }
+  @media (max-width: 760px) { .leaders-grid { grid-template-columns: 1fr; } }
   .team h3 { margin: 0 0 6px; font-size: 1.05rem; }
   .chk { font-size: .9rem; margin: 4px 0; }
   .chk.e { color: #8a1c1c; } .chk.w { color: #7a5200; }
@@ -119,25 +134,55 @@
       <div id="teams"></div>
       </div>
       <div id="paneMembers" class="hidden">
-        <div class="row" style="margin:8px 0">
-          <button class="act" type="button" id="btnNewMember">＋ عضو جديد</button>
-          <button class="act quiet" type="button" id="btnExportMembers">تصدير CSV</button>
-          <label class="act quiet" style="cursor:pointer">استيراد CSV <input type="file" id="importFile" accept=".csv,text/csv" style="display:none"></label>
-          <span class="muted">الملف: الفريق، المرحلة، الاسم، الرقم القومى، تاريخ الميلاد، الموبايل، العنوان.</span>
+        <div class="pane-head">
+          <h3>الأعضاء <span id="memCount" class="muted"></span></h3>
+          <div class="row">
+            <input type="search" id="memSearch" placeholder="بحث بالاسم أو الرقم القومى" aria-label="بحث">
+            <select id="memFilter" aria-label="تصفية">
+              <option value="">كل الأعضاء</option>
+              <option value="problems">بها مشاكل</option>
+              <option value="unassigned">غير موزعين على فريق</option>
+              <option value="inactive">غير نشط</option>
+            </select>
+            <select id="memStage" aria-label="المرحلة"></select>
+            <select id="memTeam" aria-label="الفريق"></select>
+            <button class="act" type="button" id="btnNewMember">＋ إضافة عضو</button>
+            <button class="act quiet" type="button" id="btnMemTemplate">تنزيل قالب Excel</button>
+            <button class="act quiet" type="button" id="btnExportMembers">Export Excel</button>
+            <label class="act quiet" style="cursor:pointer">Import Excel <input type="file" id="importFile" accept=".xlsx,.csv,.txt" style="display:none"></label>
+          </div>
         </div>
+        <p class="muted">السن والميلاد يُحسبان من الرقم القومى، والسن عند 1 يونيو من سنة التسجيل. الاستيراد يضيف الجدد، ويكمّل الخانات الفارغة للأعضاء الموجودين (بنفس الرقم القومى).</p>
         <div id="importBox" class="panel hidden"></div>
-        <div id="membersTable"></div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>#</th><th>الاسم رباعي</th><th>الرقم القومى</th><th>العنوان</th><th>الموبايل</th><th>الميلاد</th><th>السن</th><th>المرحلة</th><th>الفريق</th><th>نشط</th><th></th></tr></thead>
+            <tbody id="memBody"></tbody>
+          </table>
+        </div>
       </div>
       <div id="paneLeaders" class="hidden">
-        <div class="row" style="margin:8px 0">
-          <button class="act quiet" type="button" id="btnExportLeaders">تصدير CSV</button>
+        <div class="pane-head">
+          <h3>القادة <span id="leaderCount" class="muted"></span></h3>
+          <div class="row">
+            <input type="search" id="leaderSearch" placeholder="بحث بالاسم أو الرقم القومى" aria-label="بحث">
+            <select id="leaderIssue" aria-label="تصفية">
+              <option value="">كل القادة</option>
+              <option value="*">بهم نواقص</option>
+            </select>
+            <button class="act quiet" type="button" id="btnExportLeaders">Export Excel</button>
+          </div>
         </div>
-        <div id="leadersTable"></div>
+        <div class="leaders-grid">
+          <div id="leaderList" class="leader-list"></div>
+          <div id="leaderEditor" class="leader-editor"></div>
+        </div>
       </div>
     </section>
   </main>
 </div>
 
+<script src="xlsx.js"></script>
 <script>
 /* The live platform web app (troop API). */
 const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
@@ -389,103 +434,181 @@ $('teams').addEventListener('click', async e => {
   } catch (err) { msg(dashErr(err), false); }
 });
 
-/* ---------- members and leaders panes; CSV import and export ---------- */
+/* ---------- members and leaders panes (layout and rules of the Wadi El Nil app) ---------- */
 function tabShow(name) {
   document.querySelectorAll('#dashTabs button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
   $('paneUnits').classList.toggle('hidden', name !== 'units');
   $('paneMembers').classList.toggle('hidden', name !== 'members');
   $('paneLeaders').classList.toggle('hidden', name !== 'leaders');
   hideBoxes();
+  if (name === 'members') renderMembersPane();
+  if (name === 'leaders') renderLeadersPane();
 }
 document.querySelectorAll('#dashTabs button[data-tab]').forEach(b => b.addEventListener('click', () => tabShow(b.dataset.tab)));
 
-const csvCell = v => { const t = String(v == null ? '' : v); return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
-function csvText(rows) { return '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n'); }
-function parseCsv(text) {
-  const out = []; let row = [], cell = '', q = false;
-  text = text.replace(/^\uFEFF/, '');
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
-    else if (c === '"') q = true;
-    else if (c === ',') { row.push(cell); cell = ''; }
-    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); out.push(row); row = []; cell = ''; }
-    else cell += c;
-  }
-  if (cell || row.length) { row.push(cell); out.push(row); }
-  return out.filter(r => r.some(x => String(x).trim() !== ''));
+const digitsOnly = s => String(s || '').replace(/\D/g, '');
+/* birth date and gender from the national ID (century digit, YYMMDD, the 13th digit: odd = male) */
+function nidInfo(n) {
+  if (!/^[23]\d{13}$/.test(n)) return null;
+  const y = (n[0] === '2' ? 1900 : 2000) + +n.slice(1, 3), m = +n.slice(3, 5), d = +n.slice(5, 7);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return { birth: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, by: y, bm: m, male: +n[12] % 2 === 1 };
 }
-function download(name, text) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
-  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+/* age at 1 June of the next registration: year and month only, as in the reference app */
+function regRef() { const now = new Date(); return { y: now.getMonth() < 5 ? now.getFullYear() : now.getFullYear() + 1, m: 6 }; }
+function ageOf(info) { if (!info) return ''; const r = regRef(); return Math.floor(((r.y * 12 + r.m) - (info.by * 12 + info.bm)) / 12); }
+const teamLabelOf = t => t ? `${t.stage} — فريق ${t.number}` : '';
+const teamsOfG = g => rowsOf('teams').filter(t => (t.gender || 'M') === g)
+  .sort((a, b) => (stageOrder(g).indexOf(a.stage) - stageOrder(g).indexOf(b.stage)) || (Number(a.number) - Number(b.number)));
+function memIssues(m) {
+  const out = [], t = DASH.rows.teams[m.teamId];
+  if (!String(m.name || '').trim()) out.push('الاسم');
+  if (!m.nid) out.push('الرقم القومى'); else if (!nidInfo(m.nid)) out.push('الرقم القومى غير صحيح');
+  if (m.mobile && !/^01[0-2,5]\d{8}$/.test(digitsOnly(m.mobile))) out.push('الموبايل');
+  if (!t) out.push('بدون فريق');
+  return out;
 }
-const teamLabel = t => t ? `${t.stage} — فريق ${t.number}` : '';
-const teamOf = m => DASH.rows.teams[m.teamId];
-
-function gMembers() {
+function membersOfG() {
   const g = DASH.gender;
-  return rowsOf('members').filter(m => m.active !== false && teamOf(m) && (teamOf(m).gender || 'M') === g)
-    .sort((a, b) => (stageOrder(g).indexOf(teamOf(a).stage) - stageOrder(g).indexOf(teamOf(b).stage)) || (Number(teamOf(a).number) - Number(teamOf(b).number)) || String(a.name).localeCompare(String(b.name), 'ar'));
+  return rowsOf('members').filter(m => (m.gender || (DASH.rows.teams[m.teamId] || {}).gender || 'M') === g);
 }
 function renderMembersPane() {
-  const ms = gMembers();
-  $('membersTable').innerHTML = ms.length ? `<table><thead><tr><th>الفريق</th><th>الاسم</th><th>الرقم القومى</th><th>تاريخ الميلاد</th><th>الموبايل</th><th>العنوان</th></tr></thead><tbody>` +
-    ms.map(m => `<tr><td>${esc(teamLabel(teamOf(m)))}</td><td>${esc(m.name)}</td><td dir="ltr">${esc(m.nid)}</td><td dir="ltr">${esc(m.birth)}</td><td dir="ltr">${esc(m.mobile)}</td><td>${esc(m.address)}</td></tr>`).join('') + '</tbody></table>'
-    : '<p class="muted">لا يوجد أعضاء لهذا النوع بعد.</p>';
+  const g = DASH.gender, stages = stageOrder(g);
+  const teams = teamsOfG(g);
+  const stSel = $('memStage'), stF = stSel.value;
+  stSel.innerHTML = '<option value="">كل المراحل</option>' + stages.map(x => `<option${x === stF ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  const tmSel = $('memTeam'), tmF = tmSel.value;
+  tmSel.innerHTML = '<option value="">كل الفرق</option>' + teams.map(t => `<option value="${esc(t.id)}"${t.id === tmF ? ' selected' : ''}>${esc(teamLabelOf(t))}</option>`).join('');
+  const q = digitsOnly($('memSearch').value) || String($('memSearch').value || '').trim().toLowerCase();
+  const filter = $('memFilter').value;
+  const all = membersOfG();
+  const shown = all.filter(m => {
+    if (q && !(String(m.name || '').toLowerCase().includes(String(q).toLowerCase()) || digitsOnly(m.nid).includes(q))) return false;
+    if (filter === 'problems' && !memIssues(m).length) return false;
+    if (filter === 'unassigned' && DASH.rows.teams[m.teamId]) return false;
+    if (filter === 'inactive' && m.active !== false) return false;
+    const t = DASH.rows.teams[m.teamId];
+    if (stF && (!t || t.stage !== stF)) return false;
+    if (tmF && m.teamId !== tmF) return false;
+    return true;
+  }).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+  $('memCount').textContent = `(${shown.length} من ${all.length})`;
+  const locked = lockedTeams();
+  $('memBody').innerHTML = shown.map((m, i) => {
+    const info = nidInfo(m.nid), t = DASH.rows.teams[m.teamId], lk = t && locked[t.id];
+    return `<tr data-id="${esc(m.id)}">
+      <td class="muted">${i + 1}</td>
+      <td><input data-k="name" type="text" value="${esc(m.name)}" aria-label="الاسم" ${lk ? 'disabled' : ''}></td>
+      <td><input data-k="nid" type="text" class="ltr" value="${esc(m.nid)}" inputmode="numeric" maxlength="14" aria-label="الرقم القومى" ${lk ? 'disabled' : ''}></td>
+      <td><input data-k="address" type="text" value="${esc(m.address)}" aria-label="العنوان" ${lk ? 'disabled' : ''}></td>
+      <td><input data-k="mobile" type="text" class="ltr" value="${esc(m.mobile)}" inputmode="tel" aria-label="الموبايل" ${lk ? 'disabled' : ''}></td>
+      <td class="muted" dir="ltr">${info ? info.birth : ''}</td>
+      <td>${info ? ageOf(info) : ''}</td>
+      <td>${esc(t ? t.stage : '')}</td>
+      <td><select data-k="teamId" aria-label="الفريق" ${lk ? 'disabled' : ''}><option value="">— بدون فريق —</option>${teams.map(x => `<option value="${esc(x.id)}"${x.id === m.teamId ? ' selected' : ''}>${esc(teamLabelOf(x))}</option>`).join('')}</select></td>
+      <td><input data-k="active" type="checkbox"${m.active !== false ? ' checked' : ''} aria-label="نشط" ${lk ? 'disabled' : ''}></td>
+      <td>${lk ? '' : '<button class="act warn" type="button" data-act="delMember">✕</button>'}</td></tr>`;
+  }).join('') || '<tr><td colspan="11" class="muted">لا يوجد أعضاء. أضف عضواً، أو استورد من Excel.</td></tr>';
 }
-function renderLeadersPane() {
-  const g = DASH.gender, leaders = leadersOf(g);
-  const teamsOf = id => rowsOf('teams').filter(t => (t.gender || 'M') === g && [t.leaderId, t.assistantId, t.assistant2Id].includes(id)).map(teamLabel);
-  $('leadersTable').innerHTML = leaders.length ? `<table><thead><tr><th>الاسم</th><th>الرقم القومى</th><th>الموبايل</th><th>البريد</th><th>المؤهل</th><th>الفرق</th></tr></thead><tbody>` +
-    leaders.map(l => `<tr><td>${esc(l.nameAr)}</td><td dir="ltr">${esc(l.nid)}</td><td dir="ltr">${esc(l.mobile)}</td><td dir="ltr">${esc(l.emailPersonal)}</td>
-      <td>${esc(l.qualification)}</td><td>${teamsOf(l.id).map(esc).join('<br>') || '<span class="muted">غير مختار</span>'}</td></tr>`).join('') + '</tbody></table>'
-    : '<p class="muted">لا يوجد قادة لهذا النوع بعد. يسجلون من صفحة تسجيل القادة وتوافق عليهم من تبويب طلبات القادة.</p>';
-}
-$('btnNewMember').addEventListener('click', () => openMember(null, ''));
-$('btnExportMembers').addEventListener('click', () => {
-  const rows = [['الفريق', 'المرحلة', 'رقم الفريق', 'الاسم', 'الرقم القومى', 'تاريخ الميلاد', 'الموبايل', 'العنوان']];
-  gMembers().forEach(m => { const t = teamOf(m); rows.push([teamLabel(t), t.stage, t.number, m.name, m.nid, m.birth, m.mobile, m.address]); });
-  download(`الأعضاء-${DASH.gender === 'F' ? 'مرشدات' : 'بحرية'}.csv`, csvText(rows));
+/* a change in a member row saves that field at once; the national ID and name are checked first */
+$('memBody').addEventListener('change', async e => {
+  const el = e.target, row = el.closest('tr[data-id]'); if (!row || !el.dataset.k) return;
+  const id = row.dataset.id, k = el.dataset.k, m = DASH.rows.members[id]; if (!m) return;
+  let v = el.type === 'checkbox' ? el.checked : el.value.trim();
+  if (k === 'name' && !v) { msg('الاسم مطلوب.', false); renderMembersPane(); return; }
+  if (k === 'nid' && v && !/^[23]\d{13}$/.test(v)) { msg('الرقم القومى 14 رقماً ويبدأ بـ 2 أو 3.', false); renderMembersPane(); return; }
+  if (k === 'mobile') v = digitsOnly(v);
+  if (k === 'teamId') { const t = DASH.rows.teams[v]; if (v && !t) return; }
+  try { await dashSave([{ t: 'members', id, set: { [k]: v } }]); msg('تم الحفظ.', true); }
+  catch (err) { msg(dashErr(err), false); renderMembersPane(); }
 });
-$('btnExportLeaders').addEventListener('click', () => {
-  const g = DASH.gender, rows = [['الاسم', 'الرقم القومى', 'الموبايل', 'البريد', 'المؤهل', 'الفرق']];
-  leadersOf(g).forEach(l => {
-    const fl = rowsOf('teams').filter(t => (t.gender || 'M') === g && [t.leaderId, t.assistantId, t.assistant2Id].includes(l.id)).map(teamLabel).join(' + ');
-    rows.push([l.nameAr, l.nid, l.mobile, l.emailPersonal, l.qualification, fl]);
-  });
-  download(`القادة-${g === 'F' ? 'مرشدات' : 'بحرية'}.csv`, csvText(rows));
+$('memBody').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-act="delMember"]'); if (!b) return;
+  const id = b.closest('tr').dataset.id, m = DASH.rows.members[id]; if (!m) return;
+  if (!confirm('حذف هذا العضو من الفريق؟')) return;
+  try { await dashSave([{ t: 'members', id, del: true }]); msg('تم الحذف.', true); }
+  catch (err) { msg(dashErr(err), false); }
+});
+['memSearch', 'memFilter', 'memStage', 'memTeam'].forEach(id => $(id).addEventListener('input', renderMembersPane));
+['memStage', 'memTeam', 'memFilter'].forEach(id => $(id).addEventListener('change', renderMembersPane));
+
+function excelDownload(name, blob) {
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const MEM_HEAD = ['الاسم رباعي', 'الرقم القومى', 'العنوان', 'الموبايل', 'الفريق', 'الميلاد', 'السن', 'المرحلة'];
+const MEM_WIDTHS = [34, 18, 44, 16, 16, 12, 6, 14];
+const gName = g => g === 'F' ? 'مرشدات' : 'بحرية';
+$('btnMemTemplate').addEventListener('click', async () => {
+  const blob = await XLSX.writeXlsx(['الاسم رباعي', 'الرقم القومى', 'العنوان', 'الموبايل', 'الفريق'], [], 'الأعضاء',
+    { textCols: 4, widths: [34, 18, 44, 16, 16], fillCols: 4 });
+  excelDownload(`قالب الأعضاء - ${gName(DASH.gender)}.xlsx`, blob);
+});
+$('btnExportMembers').addEventListener('click', async () => {
+  const rows = membersOfG().map(m => { const t = DASH.rows.teams[m.teamId], info = nidInfo(m.nid);
+    return [String(m.name || ''), digitsOnly(m.nid), String(m.address || ''), digitsOnly(m.mobile), teamLabelOf(t),
+      info ? info.birth : '', info ? ageOf(info) : '', t ? t.stage : '']; });
+  const blob = await XLSX.writeXlsx(MEM_HEAD, rows, 'الأعضاء', { textCols: 4, widths: MEM_WIDTHS, fillCols: 4 });
+  excelDownload(`أعضاء - ${gName(DASH.gender)}.xlsx`, blob);
 });
 
-/* import: a CSV in the same columns as the export. Shows a preview first; a member with the same national ID is updated. */
+/* import: the sheet's columns by name; teams by "المرحلة — فريق N" or by the stage and number columns */
 let IMPORT = null;
+function sheetRows(sheets) {
+  const out = [];
+  sheets.forEach(sh => {
+    const grid = sh.rows.filter(r => r.some(c => String(c || '').trim()));
+    const hi = grid.findIndex(r => r.some(c => ['الاسم', 'الاسم رباعي'].includes(String(c || '').trim())));
+    if (hi < 0) return;
+    const head = grid[hi].map(c => String(c || '').trim()), at = n => head.indexOf(n);
+    const cols = { name: [at('الاسم رباعي'), at('الاسم')].find(i => i >= 0), nid: at('الرقم القومى'), addr: at('العنوان'),
+      mob: at('الموبايل'), team: at('الفريق'), stage: at('المرحلة'), num: at('رقم الفريق') };
+    grid.slice(hi + 1).forEach(r => out.push({ cols, r }));
+  });
+  return out;
+}
 $('importFile').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
-    const grid = parseCsv(await f.text());
-    if (grid.length < 2) { msg('الملف فارغ، أو لا يحتوى على صفوف.', false); return; }
-    const head = grid[0].map(h => String(h).trim()), at = name => head.indexOf(name);
-    const iName = at('الاسم'), iNid = at('الرقم القومى'), iBirth = at('تاريخ الميلاد'), iMob = at('الموبايل'), iAddr = at('العنوان');
-    const iStage = at('المرحلة'), iNum = at('رقم الفريق');
-    if (iName < 0 || iStage < 0 || iNum < 0) { msg('الأعمدة المطلوبة: الاسم، المرحلة، رقم الفريق.', false); return; }
-    const g = DASH.gender, teams = rowsOf('teams').filter(t => (t.gender || 'M') === g);
-    const byNid = {}; gMembers().forEach(m => { if (m.nid) byNid[m.nid] = m; });
+    const isX = /\.xlsx$/i.test(f.name);
+    const sheets = isX ? await XLSX.readXlsxSheets(new Uint8Array(await f.arrayBuffer()))
+      : [{ rows: XLSX.parseDelimited(await f.text()) }];
+    const items = sheetRows(sheets);
+    if (!items.length) { msg('لم أجد صف عناوين فيه «الاسم». تأكد من الملف.', false); return; }
+    const g = DASH.gender, teams = teamsOfG(g), byNid = {};
+    membersOfG().forEach(m => { if (m.nid) byNid[m.nid] = m; });
     const ok = [], bad = [];
-    grid.slice(1).forEach((r, i) => {
-      const line = i + 2, get = k => (k >= 0 ? String(r[k] || '').trim() : '');
-      const name = get(iName), nid = get(iNid), stage = get(iStage), num = get(iNum);
-      const team = teams.find(t => t.stage === stage && String(t.number) === num);
-      if (!name) return bad.push(`سطر ${line}: الاسم فارغ`);
-      if (!team) return bad.push(`سطر ${line}: الفريق (${stage} ${num}) غير موجود فى نوع ${g === 'F' ? 'المرشدات' : 'البحرية'}`);
-      if (nid && !/^\d{14}$/.test(nid)) return bad.push(`سطر ${line}: الرقم القومى ${nid} غير صحيح`);
+    items.forEach(({ cols, r }, i) => {
+      const line = i + 2, get = k => (k != null && k >= 0 ? String(r[k] == null ? '' : r[k]).trim() : '');
+      const name = get(cols.name), nid = digitsOnly(get(cols.nid)), addr = get(cols.addr), mob = digitsOnly(get(cols.mob));
+      if (!name && !nid) return;
+      if (!name) return bad.push(`صف ${line}: الاسم فارغ`);
+      if (nid && !/^[23]\d{13}$/.test(nid)) return bad.push(`صف ${line}: الرقم القومى ${nid} غير صحيح`);
+      let team = null;
+      const tl = get(cols.team);
+      if (tl) team = teams.find(t => teamLabelOf(t) === tl);
+      if (!team && cols.stage >= 0 && cols.num >= 0) team = teams.find(t => t.stage === get(cols.stage) && String(t.number) === get(cols.num));
+      if (!team && (tl || get(cols.stage))) return bad.push(`صف ${line}: الفريق (${tl || get(cols.stage)}) غير موجود فى نوع ${gName(g)}`);
       const ex = nid ? byNid[nid] : null;
-      ok.push({ id: ex ? ex.id : crypto.randomUUID(), update: !!ex, set: { name, nid, birth: get(iBirth), mobile: get(iMob), address: get(iAddr), teamId: team.id, gender: g, active: true }, label: `${name} — ${teamLabel(team)}` });
+      if (ex) {
+        // an existing member: only the empty fields are filled
+        const set = {};
+        if (!ex.name && name) set.name = name;
+        if (!ex.address && addr) set.address = addr;
+        if (!ex.mobile && mob) set.mobile = mob;
+        if (!DASH.rows.teams[ex.teamId] && team) set.teamId = team.id;
+        if (Object.keys(set).length) ok.push({ id: ex.id, update: true, set, label: name });
+        return;
+      }
+      ok.push({ id: crypto.randomUUID(), update: false, set: { name, nid, address: addr, mobile: mob, teamId: team ? team.id : '', gender: g, active: true }, label: name });
     });
     IMPORT = ok;
     const added = ok.filter(x => !x.update).length, upd = ok.length - added;
     $('importBox').classList.remove('hidden');
     $('importBox').innerHTML = `<h3 style="margin-top:0">معاينة الاستيراد</h3>
-      <p>${added} عضو جديد، ${upd} تحديث لعضو موجود (نفس الرقم القومى)، ${bad.length} صف مرفوض.</p>
+      <p>${added} عضو جديد، ${upd} عضو موجود يُكمَّل ، ${bad.length} صف مرفوض.</p>
       ${bad.length ? '<div class="chk e">' + bad.slice(0, 20).map(esc).join('<br>') + (bad.length > 20 ? '<br>…' : '') + '</div>' : ''}
       <div class="row" style="margin-top:8px"><button class="act" type="button" id="btnImportApply" ${ok.length ? '' : 'disabled'}>استيراد ${ok.length} صف</button>
       <button class="act quiet" type="button" id="btnImportCancel">إلغاء</button></div>`;
@@ -496,14 +619,72 @@ $('importBox').addEventListener('click', async e => {
   if (!e.target.closest('#btnImportApply') || !IMPORT) return;
   const rows = IMPORT;
   try {
-    // the server refuses members of a unit in a batch in progress; those rows come back as refused
-    const changes = rows.map(x => ({ t: 'members', id: x.id, set: x.set }));
-    const r = await api('sync', { changes, since: DASH.rev });
+    const r = await api('sync', { changes: rows.map(x => ({ t: 'members', id: x.id, set: x.set })), since: DASH.rev });
     DASH.rev = r.rev; applyRows(r.rows || []);
     await dashChecks(); dashRender();
     IMPORT = null; $('importBox').classList.add('hidden');
     msg(r.refused ? `تم الاستيراد. ${r.refused} صف لم يُحفظ لأن فريقه مرسل للتسجيل.` : `تم استيراد ${rows.length} صف.`, !r.refused);
   } catch (err) { msg(dashErr(err), false); }
+});
+
+/* leaders: a list on the side and the editor; a change saves that field at once */
+function leaderIssuesOf(l) {
+  const out = [];
+  if (!String(l.nameAr || '').trim()) out.push('الاسم');
+  if (!nidInfo(l.nid)) out.push('الرقم القومى');
+  if (!digitsOnly(l.mobile)) out.push('الموبايل');
+  if (!l.photo || !l.photo.fileId) out.push('الصورة');
+  if (!l.idFront || !l.idFront.fileId || !l.idBack || !l.idBack.fileId) out.push('البطاقة');
+  return out;
+}
+let selLeader = null;
+function unitsOfLeader(id) {
+  const g = DASH.gender;
+  return rowsOf('teams').filter(t => (t.gender || 'M') === g && [t.leaderId, t.assistantId, t.assistant2Id].includes(id)).map(teamLabelOf);
+}
+function renderLeadersPane() {
+  const g = DASH.gender, q = String($('leaderSearch').value || '').trim().toLowerCase(), iss = $('leaderIssue').value;
+  const all = leadersOf(g);
+  const list = all.filter(l => !q || String(l.nameAr || '').toLowerCase().includes(q) || digitsOnly(l.nid).includes(digitsOnly(q) || '~'))
+    .filter(l => !iss || leaderIssuesOf(l).length)
+    .sort((a, b) => String(a.nameAr || '').localeCompare(String(b.nameAr || ''), 'ar'));
+  $('leaderCount').textContent = `(${list.length} من ${all.length})`;
+  $('leaderList').innerHTML = list.map(l => `<button type="button" data-id="${esc(l.id)}" aria-current="${l.id === selLeader}">${esc(l.nameAr || '(بدون اسم)')}
+    ${leaderIssuesOf(l).map(x => `<span class="tag">${esc(x)}</span>`).join('')}</button>`).join('') || '<p class="muted" style="padding:8px">لا يوجد قادة بعد. يسجلون من صفحة تسجيل القادة وتوافق عليهم من تبويب طلبات القادة.</p>';
+  const l = DASH.rows.leaders[selLeader];
+  if (!l) { $('leaderEditor').innerHTML = '<p class="muted">اختر قائداً من القائمة.</p>'; return; }
+  const info = nidInfo(l.nid), units = unitsOfLeader(l.id);
+  $('leaderEditor').innerHTML = `<h3 style="margin-top:0">${esc(l.nameAr || '(بدون اسم)')}</h3>
+    <div class="muted">${info ? `الميلاد ${info.birth} · السن ${ageOf(info)}` : 'الرقم القومى غير صحيح'} · الفرق: ${units.length ? units.map(esc).join('، ') : 'لم يُختر بعد'}</div>
+    <div class="grid2">
+      <label>الاسم بالعربية <input data-lk="nameAr" value="${esc(l.nameAr)}"></label>
+      <label>الاسم بالإنجليزية <input data-lk="nameEn" value="${esc(l.nameEn)}" dir="ltr"></label>
+      <label>الرقم القومى <input data-lk="nid" class="ltr" value="${esc(l.nid)}" maxlength="14"></label>
+      <label>الموبايل <input data-lk="mobile" class="ltr" value="${esc(l.mobile)}"></label>
+      <label>البريد <input data-lk="emailPersonal" class="ltr" value="${esc(l.emailPersonal)}"></label>
+      <label>العنوان <input data-lk="address" value="${esc(l.address)}"></label>
+      <label>الوظيفة <input data-lk="job" value="${esc(l.job)}"></label>
+      <label>آخر مؤهل <input data-lk="qualification" value="${esc(l.qualification)}"></label>
+    </div>
+    <div class="muted">المرفقات: ${l.photo && l.photo.fileId ? 'الصورة ✔' : 'الصورة ✖'} · ${l.idFront && l.idFront.fileId ? 'البطاقة (وجه) ✔' : 'البطاقة (وجه) ✖'} · ${l.idBack && l.idBack.fileId ? 'البطاقة (ظهر) ✔' : 'البطاقة (ظهر) ✖'}</div>`;
+}
+$('leaderList').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (!b) return; selLeader = b.dataset.id; renderLeadersPane(); });
+['leaderSearch', 'leaderIssue'].forEach(id => $(id).addEventListener('input', renderLeadersPane));
+$('leaderEditor').addEventListener('change', async e => {
+  const el = e.target, k = el.dataset.lk; if (!k || !selLeader) return;
+  let v = el.value.trim();
+  if (k === 'nameAr' && !v) { msg('الاسم بالعربية مطلوب.', false); renderLeadersPane(); return; }
+  if (k === 'nid' && v && !/^[23]\d{13}$/.test(v)) { msg('الرقم القومى 14 رقماً ويبدأ بـ 2 أو 3.', false); renderLeadersPane(); return; }
+  if (k === 'mobile') v = digitsOnly(v);
+  try { await dashSave([{ t: 'leaders', id: selLeader, set: { [k]: v } }]); msg('تم الحفظ.', true); }
+  catch (err) { msg(dashErr(err), false); renderLeadersPane(); }
+});
+$('btnExportLeaders').addEventListener('click', async () => {
+  const g = DASH.gender;
+  const rows = leadersOf(g).map(l => [l.nameAr, digitsOnly(l.nid), digitsOnly(l.mobile), l.emailPersonal, l.address, l.job, l.qualification, unitsOfLeader(l.id).join(' + ')]);
+  const blob = await XLSX.writeXlsx(['الاسم بالعربية', 'الرقم القومى', 'الموبايل', 'البريد', 'العنوان', 'الوظيفة', 'آخر مؤهل', 'الفرق'], rows, 'القادة',
+    { textCols: 4, widths: [30, 18, 16, 28, 40, 18, 20, 30] });
+  excelDownload(`قادة - ${gName(g)}.xlsx`, blob);
 });
 
 $('sendBar').addEventListener('click', async e => {
