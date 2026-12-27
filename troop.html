@@ -380,7 +380,10 @@ $('btnTeamsAll').addEventListener('click', async () => {
   try {
     const r = await api('teamsCreateAll', { regMonth: regMonth(), regYear: regRef().y });
     await dashSave([]); // bring the new teams into the page
-    msg(r.created ? `تم إنشاء ${r.created} فريق بدون قادة. عيّن القادة من الفرق.` : 'كل الفرق المطلوبة موجودة بالفعل.', true);
+    const counted = r.summary.reduce((x, y) => x + y.members, 0);
+    if (r.created) msg(`تم إنشاء ${r.created} فريق بدون قادة. عيّن القادة من الفرق.`, true);
+    else if (!counted) msg('لم أجد أعضاء لهم جنس وتاريخ ميلاد (أو رقم قومى صحيح). أضف الأعضاء أو استوردهم أولاً.', false);
+    else msg('الفرق الموجودة تكفى: ' + r.summary.filter(x => x.members).map(x => `${x.gender === 'M' ? 'بحرية' : 'مرشدات'} ${x.stage}: ${x.members} عضو، ${x.existing} فريق`).join(' | '), true);
   } catch (err) { msg(explain(err), false); }
   finally { b.disabled = false; }
 });
