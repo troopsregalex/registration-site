@@ -135,6 +135,8 @@
           <div class="row" id="cAffs"></div>
           <div class="row"><label>اسم مستخدم الفريق <input id="cUser" required maxlength="60" autocomplete="off"></label>
             <label>الرقم السرى <input id="cPin" required inputmode="numeric" minlength="6" maxlength="12" autocomplete="off"></label></div>
+          <div class="row"><label>البريد الإلكترونى للفريق <input id="cEmail" type="email" required maxlength="120" autocomplete="off" dir="ltr" style="min-width:320px"></label>
+            <span class="muted">يُرسل إليه اسم المستخدم والرقم السرى عند إنشاء الفريق.</span></div>
           <button class="act" type="submit">إنشاء الفريق</button>
           <button class="act quiet" type="button" id="cCancel">إلغاء</button>
         </form>
@@ -297,7 +299,7 @@ async function openCreate(q) {
   $('cOwnAssoc').checked = own; $('cSponsorOwn').value = own ? (q.assocName || '') : ''; showOwn();
   $('cSponsorAddress').value = own ? (q.assocAddress || '') : '';
   loadSponsorChoices();
-  $('cUser').value = ''; $('cPin').value = '';
+  $('cUser').value = ''; $('cPin').value = ''; $('cEmail').value = '';
   const want = q ? (q.associations || []) : [];
   $('cAffs').innerHTML = '<span class="muted">الجمعية:</span> ' + ['M', 'F', 'Y', 'A'].map(c =>
     `<label><input type="checkbox" class="cAff" value="${c}" ${want.includes(c) ? 'checked' : ''}> ${esc(AFF[c])}</label>`).join(' ');
@@ -399,13 +401,16 @@ $('createForm').addEventListener('submit', async e => {
   if (!affs.length) need.push('الجمعية (اختر واحدة أو أكثر)');
   if (!$('cUser').value.trim()) need.push('اسم مستخدم الفريق');
   if (!/^\d{6,12}$/.test($('cPin').value)) need.push('الرقم السرى (6 إلى 12 رقماً)');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($('cEmail').value.trim())) need.push('البريد الإلكترونى');
   if (need.length) { msg('ناقص أو غير صحيح: ' + need.join('، '), false); return; }
   try {
     const made = await api('wsCreate', { name: $('cName').value.trim(), church: $('cChurch').value, sponsorType: $('cSponsorType').value,
       sponsorName: ownAssoc() ? $('cSponsorOwn').value.trim() : $('cSponsorPick').value, sponsorAddress: $('cSponsorAddress').value.trim(), affiliations: affs,
-      username: $('cUser').value.trim(), pin: $('cPin').value, loginName: $('cName').value.trim() });
+      username: $('cUser').value.trim(), pin: $('cPin').value, email: $('cEmail').value.trim(), loginName: $('cName').value.trim() });
     if (q) await api('requestSet', { id: q.id, status: 'created', workspaceId: made.workspaceId });
-    msg('تم إنشاء الفريق.', true); $('createBox').classList.add('hidden'); if (q) loadRequests(); loadTroops();
+    if (made.mailed) msg('تم إنشاء الفريق، وأُرسلت بيانات الدخول إلى ' + $('cEmail').value.trim() + '.', true);
+    else msg('تم إنشاء الفريق، لكن تعذر إرسال البريد (' + (made.mailError || '') + '). أرسل اسم المستخدم والرقم السرى للفريق يدوياً.', false);
+    $('createBox').classList.add('hidden'); if (q) loadRequests(); loadTroops();
     openImport(made.workspaceId, $('cName').value.trim());
   } catch (err) { msg(explain(err), false); }
 });
