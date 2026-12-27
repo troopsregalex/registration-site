@@ -115,6 +115,7 @@
       <div id="sendBar" class="panel"></div>
       <div id="batches"></div>
       <button class="act" type="button" id="btnNewTeam">＋ فريق جديد</button>
+      <button class="act quiet" type="button" id="btnTeamsAll" title="يبنى الفرق حسب قواعد المرحلة، بلا قادة بعد">إنشاء كل الفرق حسب القواعد</button>
       <div id="teamBox" class="panel hidden">
         <h3 style="margin-top:0" id="teamTitle">فريق جديد</h3>
         <form id="teamForm" novalidate>
@@ -370,6 +371,15 @@ function openTeam(t) {
   $('teamBox').classList.remove('hidden'); $('teamBox').scrollIntoView({ behavior: 'smooth' });
 }
 $('btnNewTeam').addEventListener('click', () => openTeam(null));
+$('btnTeamsAll').addEventListener('click', async () => {
+  const b = $('btnTeamsAll'); b.disabled = true;
+  try {
+    const r = await api('teamsCreateAll', { regMonth: regMonth() });
+    await dashSave([]); // bring the new teams into the page
+    msg(r.created ? `تم إنشاء ${r.created} فريق بدون قادة. عيّن القادة من الفرق.` : 'كل الفرق المطلوبة موجودة بالفعل.', true);
+  } catch (err) { msg(explain(err), false); }
+  finally { b.disabled = false; }
+});
 $('tCancel').addEventListener('click', () => $('teamBox').classList.add('hidden'));
 $('teamForm').addEventListener('submit', async e => {
   e.preventDefault();
