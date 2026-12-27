@@ -140,11 +140,23 @@
         </form>
       </div>
       <div id="troops"></div>
+      <div id="importPanel" class="card hidden">
+        <h3 style="margin-top:0">استيراد أعضاء: <span id="impName"></span></h3>
+        <p class="muted">ملف Excel (.xlsx) أو CSV فيه الأعمدة: الاسم (Name)، الرقم القومى (ID)، العنوان (Address)، الموبايل (Phone Number). الرقم القومى لازم يكون 14 رقماً. القسم (بحرية / مرشدات) يحدده الرقم القومى، والفريق يحدده السن.</p>
+        <div class="row">
+          <label>شهر التسجيل <select id="impMonth"></select></label>
+          <label>الملف <input type="file" id="impFile" accept=".xlsx,.csv,.txt"></label>
+        </div>
+        <ul class="msgs" id="impMsg" aria-live="polite"></ul>
+        <div id="impPreview"></div>
+        <div class="row" style="margin-top:8px"><button class="act quiet" type="button" id="impClose">إغلاق</button></div>
+      </div>
       <div class="row"><button class="act quiet" id="rebuild">إعادة بناء الفهرس</button><span class="muted" id="rebuildMsg"></span></div>
     </section>
   </main>
 </div>
 
+<script src="xlsx.js"></script>
 <script>
 /* The live platform web app (admin and troop API). */
 const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
@@ -393,7 +405,89 @@ $('createForm').addEventListener('submit', async e => {
       username: $('cUser').value.trim(), pin: $('cPin').value, loginName: $('cName').value.trim() });
     if (q) await api('requestSet', { id: q.id, status: 'created', workspaceId: made.workspaceId });
     msg('تم إنشاء الفريق.', true); $('createBox').classList.add('hidden'); if (q) loadRequests(); loadTroops();
+    openImport(made.workspaceId, $('cName').value.trim());
   } catch (err) { msg(explain(err), false); }
+});
+
+/* ---- members import (Excel or CSV) into a troop ---- */
+const IMP = { ws: '', name: '', rows: [] };
+const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+function openImport(id, name) {
+  IMP.ws = id; IMP.name = name; IMP.rows = [];
+  $('impName').textContent = name;
+  $('impMonth').innerHTML = MONTHS_AR.map((n, i) => `<option value="${i + 1}"${i === 5 ? ' selected' : ''}>${n}</option>`).join('');
+  $('impFile').value = ''; $('impMsg').innerHTML = ''; $('impPreview').innerHTML = '';
+  $('importPanel').classList.remove('hidden');
+  $('importPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+$('impClose').addEventListener('click', () => $('importPanel').classList.add('hidden'));
+/* a header name in Arabic or English */
+const IMP_COLS = { name: ['name', 'الاسم', 'الاسم رباعي', 'الاسم الرباعى'], nid: ['id', 'id no', 'nid', 'الرقم القومى', 'الرقم القومي'],
+  address: ['address', 'العنوان'], mobile: ['phone number', 'phone', 'mobile', 'الموبايل', 'التليفون', 'الهاتف'] };
+/* an ID cell: Excel may keep a 14-digit number as 3.0112345678901E+13; turn it back into the 14 digits, or report it */
+function impNid(raw) {
+  const t = String(raw == null ? '' : raw).trim();
+  if (!t) return { nid: '', reason: 'بدون رقم قومى' };
+  let digits = t;
+  if (/^[\d.]+(e[+-]?\d+)?$/i.test(t)) digits = String(Math.round(Number(t)));
+  else digits = t.replace(/\D/g, '');
+  if (!/^\d{14}$/.test(digits)) return { nid: '', reason: `الرقم القومى «${t.slice(0, 20)}» ليس 14 رقماً` };
+  return { nid: digits, reason: '' };
+}
+function impMobile(raw) {
+  let d = String(raw == null ? '' : raw).replace(/\D/g, '');
+  if (/^1\d{9}$/.test(d)) d = '0' + d; // a phone with its leading zero dropped by Excel
+  return d;
+}
+async function readImportFile(file) {
+  const isX = /\.xlsx$/i.test(file.name);
+  const sheets = isX ? await XLSX.readXlsxSheets(new Uint8Array(await file.arrayBuffer()))
+    : [{ rows: XLSX.parseDelimited(await file.text()) }];
+  const norm = v => String(v == null ? '' : v).trim().toLowerCase();
+  const pick = (head, keys) => head.findIndex(h => keys.includes(norm(h)));
+  for (const sh of sheets) {
+    const hi = sh.rows.findIndex(r => r.some(c => IMP_COLS.name.includes(norm(c))));
+    if (hi < 0) continue;
+    const head = sh.rows[hi], iName = pick(head, IMP_COLS.name), iNid = pick(head, IMP_COLS.nid);
+    const iAddr = pick(head, IMP_COLS.address), iMob = pick(head, IMP_COLS.mobile);
+    const ok = [], bad = [];
+    sh.rows.slice(hi + 1).forEach((r, i) => {
+      const get = k => (k >= 0 ? r[k] : '');
+      const name = String(get(iName) == null ? '' : get(iName)).trim();
+      const idCell = get(iNid);
+      if (!name && !String(idCell || '').trim()) return; // a blank line
+      const line = hi + i + 2;
+      if (!name) return bad.push(`سطر ${line}: الاسم فارغ`);
+      const id = impNid(idCell);
+      if (id.reason) return bad.push(`سطر ${line} (${name}): ${id.reason}`);
+      ok.push({ name, nid: id.nid, address: String(get(iAddr) == null ? '' : get(iAddr)).trim(), mobile: impMobile(get(iMob)) });
+    });
+    return { ok, bad };
+  }
+  throw new Error('لم أجد صف عناوين فيه «الاسم» أو «Name». تأكد من الملف.');
+}
+$('impFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $('impMsg').innerHTML = ''; $('impPreview').innerHTML = '';
+  try {
+    const { ok, bad } = await readImportFile(f);
+    IMP.rows = ok;
+    $('impPreview').innerHTML = `<p>${ok.length} عضو جاهز للاستيراد، ${bad.length} صف مرفوض.</p>
+      ${bad.length ? '<div class="chk e">' + bad.slice(0, 30).map(esc).join('<br>') + (bad.length > 30 ? '<br>…' : '') + '</div>' : ''}
+      <button class="act" type="button" id="impGo" ${ok.length ? '' : 'disabled'}>استيراد ${ok.length} عضو إلى ${esc(IMP.name)}</button>`;
+  } catch (err) { $('impMsg').innerHTML = `<li class="err">${esc(err.message || err)}</li>`; }
+});
+$('impPreview').addEventListener('click', async e => {
+  if (!e.target.closest('#impGo')) return;
+  const btn = e.target.closest('#impGo'); btn.disabled = true;
+  try {
+    const r = await api('wsImportMembers', { workspaceId: IMP.ws, rows: IMP.rows, regMonth: Number($('impMonth').value) });
+    const unplaced = r.unplaced.length ? `<br>${r.unplaced.length} بدون فريق (${esc([...new Set(r.unplaced.map(x => x.reason))].join('، '))}). يمكن توزيعهم من الفريق.` : '';
+    const rej = r.rejected.length ? `<br>${r.rejected.length} صف مرفوض.` : '';
+    const ref = r.refused ? `<br>${r.refused} لم يُحفظ لأن فريقه مرسل للتسجيل.` : '';
+    $('impPreview').innerHTML = `<div class="chk ok">تم: ${r.added} عضو جديد، ${r.updated} تحديث.${unplaced}${rej}${ref}</div>`;
+    IMP.rows = [];
+  } catch (err) { btn.disabled = false; $('impMsg').innerHTML = `<li class="err">${esc(explain(err))}</li>`; }
 });
 
 /* ---- links ---- */
@@ -459,6 +553,7 @@ async function loadTroops() {
           <td><button class="act quiet" data-t="edit" data-id="${esc(x.id)}">تعديل</button>
           <button class="act quiet" data-t="pin" data-u="${esc(login ? login.username : '')}">رقم سرى جديد</button>
           <button class="act ${x.status === 'active' ? 'warn' : ''}" data-t="${x.status === 'active' ? 'disable' : 'enable'}" data-id="${esc(x.id)}">${x.status === 'active' ? 'إيقاف' : 'تفعيل'}</button>
+          <button class="act quiet" data-t="import" data-id="${esc(x.id)}" data-name="${esc(x.name)}">استيراد أعضاء</button>
           <button class="act warn" data-t="delete" data-id="${esc(x.id)}" data-name="${esc(x.name)}">حذف</button></td></tr>`;
       }).join('') + '</tbody></table>';
   } catch (e) { $('troops').innerHTML = `<p class="muted">${esc(explain(e))}</p>`; }
@@ -467,6 +562,7 @@ $('troops').addEventListener('click', async e => {
   const b = e.target.closest('button[data-t]'); if (!b) return;
   try {
     if (b.dataset.t === 'edit') return openEdit(b.dataset.id);
+    if (b.dataset.t === 'import') return openImport(b.dataset.id, b.dataset.name);
     if (b.dataset.t === 'delete') {
       if (!confirm('حذف الفريق «' + b.dataset.name + '»؟ يتوقف دخوله ويختفى من القائمة، وتبقى بياناته فى Drive.')) return;
       await api('wsDelete', { workspaceId: b.dataset.id }); msg('تم حذف الفريق.', true); return loadTroops();
