@@ -29,6 +29,10 @@
   .gtabs button.on { background: #1f5c99; color: #fff; }
   .team { border: 1px solid #d9dde4; border-radius: 10px; padding: 12px; margin: 10px 0; }
   .team.locked { background: #f4f6fa; }
+  .nav { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 4px; padding-bottom: 8px; border-bottom: 1px solid #d9dde4; }
+  .nav a { padding: 8px 14px; border: 1px solid #c9ced9; border-radius: 8px; color: #1f5c99; text-decoration: none; background: #fff; }
+  .nav a.on { background: #1f5c99; color: #fff; border-color: #1f5c99; }
+  .gbar { margin: 8px 0; align-items: center; }
   .pane-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
   .pane-head h3 { margin: 0; }
   .pane-head .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -72,47 +76,42 @@
     <button id="logout" class="act quiet">خروج</button>
   </header>
   <main>
+    <nav class="nav" id="nav">
+      <a href="#/requests" data-route="requests">طلبات القادة</a>
+      <a href="#/leaders" data-route="leaders">القادة</a>
+      <a href="#/units" data-route="units">الفرق</a>
+      <a href="#/members" data-route="members">الأعضاء</a>
+    </nav>
     <div id="msg" class="msg" role="status"></div>
-
-    <section class="card">
+    <div class="gtabs gbar" id="gbar">
+      <button class="act quiet on" data-g="M">بحرية</button>
+      <button class="act quiet" data-g="F">مرشدات</button>
+      <span class="muted" id="dashTotals"></span>
+      <span class="muted">فتيان وجوية: يمكن إدخال البيانات، والاستمارات غير جاهزة بعد.</span>
+    </div>
+    <section class="card view" data-view="requests">
       <h2 style="margin-top:0">طلبات القادة <span id="pendingCount" class="muted"></span></h2>
       <p class="muted">القادة الذين طلبوا الانضمام إلى الفريق. الموافقة تضيف القائد إلى قادة الفريق.</p>
       <div id="requests"></div>
     </section>
-
-    <section class="card">
-      <h2 style="margin-top:0">قادة الفريق <span id="leaderCount" class="muted"></span></h2>
-      <div id="leaders"></div>
-    </section>
-    <section class="card" id="dash">
-      <h2 style="margin-top:0">الفرق والأعضاء <span id="dashTotals" class="muted"></span></h2>
-      <div class="gtabs">
-        <button class="act quiet on" data-g="M">بحرية</button>
-        <button class="act quiet" data-g="F">مرشدات</button>
-        <span class="muted">فتيان وجوية: يمكن إدخال البيانات، والاستمارات غير جاهزة بعد.</span>
-      </div>
-      <div class="gtabs" id="dashTabs" style="margin-top:12px">
-        <button class="act quiet on" data-tab="units">الفرق</button>
-        <button class="act quiet" data-tab="members">الأعضاء</button>
-        <button class="act quiet" data-tab="leaders">القادة</button>
-      </div>
-      <div id="memberBox" class="panel hidden">
-        <h3 style="margin-top:0" id="memberTitle">عضو جديد</h3>
-        <form id="memberForm" novalidate>
-          <input type="hidden" id="mId"><input type="hidden" id="mTeam">
-          <div class="grid2">
-            <label>الفريق <select id="mTeamSel"></select></label>
-            <label>الاسم <input id="mName" maxlength="120"></label>
-            <label>الرقم القومى <input id="mNid" inputmode="numeric" maxlength="14"></label>
-            <label>تاريخ الميلاد <input id="mBirth" type="date"></label>
-            <label>الموبايل <input id="mMobile" type="tel" inputmode="tel" maxlength="20"></label>
-            <label>العنوان <input id="mAddress" maxlength="300"></label>
+      <div class="view" data-view="leaders" id="paneLeaders">
+        <div class="pane-head">
+          <h3>القادة <span id="leaderCount" class="muted"></span></h3>
+          <div class="row">
+            <input type="search" id="leaderSearch" placeholder="بحث بالاسم أو الرقم القومى" aria-label="بحث">
+            <select id="leaderIssue" aria-label="تصفية">
+              <option value="">كل القادة</option>
+              <option value="*">بهم نواقص</option>
+            </select>
+            <button class="act quiet" type="button" id="btnExportLeaders">Export Excel</button>
           </div>
-          <button class="act" type="submit">حفظ العضو</button>
-          <button class="act quiet" type="button" id="mCancel">إلغاء</button>
-        </form>
+        </div>
+        <div class="leaders-grid">
+          <div id="leaderList" class="leader-list"></div>
+          <div id="leaderEditor" class="leader-editor"></div>
+        </div>
       </div>
-      <div id="paneUnits">
+      <div class="view" data-view="units" id="paneUnits">
       <div id="sendBar" class="panel"></div>
       <div id="batches"></div>
       <button class="act" type="button" id="btnNewTeam">＋ فريق جديد</button>
@@ -133,10 +132,30 @@
       </div>
       <div id="teams"></div>
       </div>
-      <div id="paneMembers" class="hidden">
+      <div class="view" data-view="members" id="paneMembers">
+      <div id="memberBox" class="panel hidden">
+        <h3 style="margin-top:0" id="memberTitle">عضو جديد</h3>
+        <form id="memberForm" novalidate>
+          <input type="hidden" id="mId"><input type="hidden" id="mTeam">
+          <div class="grid2">
+            <label>الفريق <select id="mTeamSel"></select></label>
+            <label>الاسم <input id="mName" maxlength="120"></label>
+            <label>الرقم القومى <input id="mNid" inputmode="numeric" maxlength="14"></label>
+            <label>تاريخ الميلاد <input id="mBirth" type="date"></label>
+            <label>الموبايل <input id="mMobile" type="tel" inputmode="tel" maxlength="20"></label>
+            <label>العنوان <input id="mAddress" maxlength="300"></label>
+          </div>
+          <button class="act" type="submit">حفظ العضو</button>
+          <button class="act quiet" type="button" id="mCancel">إلغاء</button>
+        </form>
+      </div>
+
         <div class="pane-head">
           <h3>الأعضاء <span id="memCount" class="muted"></span></h3>
           <div class="row">
+            <label class="regm">شهر التسجيل
+              <select id="regMonth" aria-label="شهر التسجيل"></select>
+            </label>
             <input type="search" id="memSearch" placeholder="بحث بالاسم أو الرقم القومى" aria-label="بحث">
             <select id="memFilter" aria-label="تصفية">
               <option value="">كل الأعضاء</option>
@@ -152,7 +171,7 @@
             <label class="act quiet" style="cursor:pointer">Import Excel <input type="file" id="importFile" accept=".xlsx,.csv,.txt" style="display:none"></label>
           </div>
         </div>
-        <p class="muted">السن والميلاد يُحسبان من الرقم القومى، والسن عند 1 يونيو من سنة التسجيل. الاستيراد يضيف الجدد، ويكمّل الخانات الفارغة للأعضاء الموجودين (بنفس الرقم القومى).</p>
+        <p class="muted">السن والميلاد يُحسبان من الرقم القومى، والسن محسوب فى شهر التسجيل المختار أعلاه. الاستيراد يضيف الجدد، ويكمّل الخانات الفارغة للأعضاء الموجودين (بنفس الرقم القومى).</p>
         <div id="importBox" class="panel hidden"></div>
         <div class="tablewrap">
           <table>
@@ -161,24 +180,6 @@
           </table>
         </div>
       </div>
-      <div id="paneLeaders" class="hidden">
-        <div class="pane-head">
-          <h3>القادة <span id="leaderCount" class="muted"></span></h3>
-          <div class="row">
-            <input type="search" id="leaderSearch" placeholder="بحث بالاسم أو الرقم القومى" aria-label="بحث">
-            <select id="leaderIssue" aria-label="تصفية">
-              <option value="">كل القادة</option>
-              <option value="*">بهم نواقص</option>
-            </select>
-            <button class="act quiet" type="button" id="btnExportLeaders">Export Excel</button>
-          </div>
-        </div>
-        <div class="leaders-grid">
-          <div id="leaderList" class="leader-list"></div>
-          <div id="leaderEditor" class="leader-editor"></div>
-        </div>
-      </div>
-    </section>
   </main>
 </div>
 
@@ -223,6 +224,7 @@ async function start() {
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   $('troopName').textContent = r.me.workspace || 'الفريق';
   render(r.rows);
+  route();
   dashLoad().catch(e => msg(dashErr(e), false));
 }
 
@@ -246,11 +248,6 @@ function render(rows) {
         <td>${esc(st)}${q.note ? '<br><span class="muted">' + esc(q.note) + '</span>' : ''}</td><td>${act}</td></tr>`;
     }).join('') + '</tbody></table>' : '<p class="muted">لا توجد طلبات.</p>';
 
-  const leaders = rows.filter(r => r.t === 'leaders');
-  $('leaderCount').textContent = `(${leaders.length})`;
-  $('leaders').innerHTML = leaders.length ? `<table><thead><tr><th>الاسم</th><th>الرقم القومى</th><th>الموبايل</th></tr></thead><tbody>` +
-    leaders.map(l => `<tr><td>${esc(l.nameAr)}</td><td dir="ltr">${esc(l.nid)}</td><td dir="ltr">${esc(l.mobile)}</td></tr>`).join('') + '</tbody></table>'
-    : '<p class="muted">لا يوجد قادة بعد.</p>';
 }
 
 $('requests').addEventListener('click', async e => {
@@ -386,6 +383,7 @@ $('teamForm').addEventListener('submit', async e => {
   } catch (err) { msg(dashErr(err), false); }
 });
 function openMember(m, teamId) {
+  showView('members'); if (location.hash !== '#/members') location.hash = '#/members';
   hideBoxes();
   const pick = teamId || (m && m.teamId) || '';
   const g = DASH.gender, teams = rowsOf('teams').filter(t => (t.gender || 'M') === g)
@@ -435,16 +433,19 @@ $('teams').addEventListener('click', async e => {
 });
 
 /* ---------- members and leaders panes (layout and rules of the Wadi El Nil app) ---------- */
-function tabShow(name) {
-  document.querySelectorAll('#dashTabs button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
-  $('paneUnits').classList.toggle('hidden', name !== 'units');
-  $('paneMembers').classList.toggle('hidden', name !== 'members');
-  $('paneLeaders').classList.toggle('hidden', name !== 'leaders');
-  hideBoxes();
-  if (name === 'members') renderMembersPane();
-  if (name === 'leaders') renderLeadersPane();
+var CUR_VIEW = '';
+const VIEWS = ['requests', 'leaders', 'units', 'members'];
+function showView(v) {
+  const changed = CUR_VIEW !== v; CUR_VIEW = v;
+  document.querySelectorAll('.view').forEach(x => x.classList.toggle('hidden', x.dataset.view !== v));
+  document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.route === v));
+  $('gbar').classList.toggle('hidden', v === 'requests');
+  if (changed) hideBoxes();
+  if (v === 'members') { fillRegMonth(); renderMembersPane(); }
+  if (v === 'leaders') renderLeadersPane();
 }
-document.querySelectorAll('#dashTabs button[data-tab]').forEach(b => b.addEventListener('click', () => tabShow(b.dataset.tab)));
+function route() { const v = location.hash.replace(/^#\//, ''); showView(VIEWS.includes(v) ? v : 'requests'); }
+window.addEventListener('hashchange', route);
 
 const digitsOnly = s => String(s || '').replace(/\D/g, '');
 /* birth date and gender from the national ID (century digit, YYMMDD, the 13th digit: odd = male) */
@@ -456,7 +457,19 @@ function nidInfo(n) {
   return { birth: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, by: y, bm: m, male: +n[12] % 2 === 1 };
 }
 /* age at 1 June of the next registration: year and month only, as in the reference app */
-function regRef() { const now = new Date(); return { y: now.getMonth() < 5 ? now.getFullYear() : now.getFullYear() + 1, m: 6 }; }
+const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+/* the month a member's age is counted to: the next occurrence of the chosen month (June by default) */
+function regMonth() { const v = +(localStorage.getItem('regMonth') || 6); return v >= 1 && v <= 12 ? v : 6; }
+function regRef() { const now = new Date(), m = regMonth(); return { y: (now.getMonth() + 1 < m) ? now.getFullYear() : now.getFullYear() + 1, m }; }
+function fillRegMonth() {
+  const sel = $('regMonth'), cur = regMonth(), r = regRef();
+  sel.innerHTML = MONTHS_AR.map((n, i) => `<option value="${i + 1}"${i + 1 === cur ? ' selected' : ''}>${n}</option>`).join('');
+  sel.title = `السن محسوب فى ${MONTHS_AR[cur - 1]} ${r.y}`;
+}
+$('regMonth').addEventListener('change', e => {
+  localStorage.setItem('regMonth', e.target.value);
+  fillRegMonth(); renderMembersPane();
+});
 function ageOf(info) { if (!info) return ''; const r = regRef(); return Math.floor(((r.y * 12 + r.m) - (info.by * 12 + info.bm)) / 12); }
 const teamLabelOf = t => t ? `${t.stage} — فريق ${t.number}` : '';
 const teamsOfG = g => rowsOf('teams').filter(t => (t.gender || 'M') === g)
@@ -577,47 +590,74 @@ $('importFile').addEventListener('change', async e => {
       : [{ rows: XLSX.parseDelimited(await f.text()) }];
     const items = sheetRows(sheets);
     if (!items.length) { msg('لم أجد صف عناوين فيه «الاسم». تأكد من الملف.', false); return; }
-    const g = DASH.gender, teams = teamsOfG(g), byNid = {};
-    membersOfG().forEach(m => { if (m.nid) byNid[m.nid] = m; });
-    const ok = [], bad = [];
-    items.forEach(({ cols, r }, i) => {
-      const line = i + 2, get = k => (k != null && k >= 0 ? String(r[k] == null ? '' : r[k]).trim() : '');
-      const name = get(cols.name), nid = digitsOnly(get(cols.nid)), addr = get(cols.addr), mob = digitsOnly(get(cols.mob));
-      if (!name && !nid) return;
-      if (!name) return bad.push(`صف ${line}: الاسم فارغ`);
-      if (nid && !/^[23]\d{13}$/.test(nid)) return bad.push(`صف ${line}: الرقم القومى ${nid} غير صحيح`);
-      let team = null;
-      const tl = get(cols.team);
-      if (tl) team = teams.find(t => teamLabelOf(t) === tl);
-      if (!team && cols.stage >= 0 && cols.num >= 0) team = teams.find(t => t.stage === get(cols.stage) && String(t.number) === get(cols.num));
-      if (!team && (tl || get(cols.stage))) return bad.push(`صف ${line}: الفريق (${tl || get(cols.stage)}) غير موجود فى نوع ${gName(g)}`);
-      const ex = nid ? byNid[nid] : null;
-      if (ex) {
-        // an existing member: only the empty fields are filled
-        const set = {};
-        if (!ex.name && name) set.name = name;
-        if (!ex.address && addr) set.address = addr;
-        if (!ex.mobile && mob) set.mobile = mob;
-        if (!DASH.rows.teams[ex.teamId] && team) set.teamId = team.id;
-        if (Object.keys(set).length) ok.push({ id: ex.id, update: true, set, label: name });
-        return;
-      }
-      ok.push({ id: crypto.randomUUID(), update: false, set: { name, nid, address: addr, mobile: mob, teamId: team ? team.id : '', gender: g, active: true }, label: name });
-    });
-    IMPORT = ok;
-    const added = ok.filter(x => !x.update).length, upd = ok.length - added;
-    $('importBox').classList.remove('hidden');
-    $('importBox').innerHTML = `<h3 style="margin-top:0">معاينة الاستيراد</h3>
-      <p>${added} عضو جديد، ${upd} عضو موجود يُكمَّل ، ${bad.length} صف مرفوض.</p>
-      ${bad.length ? '<div class="chk e">' + bad.slice(0, 20).map(esc).join('<br>') + (bad.length > 20 ? '<br>…' : '') + '</div>' : ''}
-      <div class="row" style="margin-top:8px"><button class="act" type="button" id="btnImportApply" ${ok.length ? '' : 'disabled'}>استيراد ${ok.length} صف</button>
-      <button class="act quiet" type="button" id="btnImportCancel">إلغاء</button></div>`;
+    IMPORT = planImport(items);
+    renderImportPreview();
   } catch (err) { msg('تعذرت قراءة الملف: ' + (err.message || err), false); }
 });
+/* a mixed file: each row's section comes from its national ID (odd 13th digit = بحرية), its unit from its age:
+   the stage whose age range holds it, then the first open unit of that stage with room. Rows without an ID stay unplaced. */
+function planImport(items) {
+  const locked = lockedTeams(), existing = {}, planned = {};
+  rowsOf('members').forEach(m => { if (m.nid) existing[m.nid] = m; });
+  const count = id => rowsOf('members').filter(m => m.teamId === id && m.active !== false).length + (planned[id] || 0);
+  const place = (g, info) => {
+    const age = ageOf(info), band = (DASH.bands[g] || []).find(b => age >= b.min && (b.max == null || age < b.max));
+    if (!band) return { teamId: '', why: `السن ${age} خارج مراحل ${gName(g)}` };
+    const list = teamsOfG(g).filter(t => t.stage === band.stage && !locked[t.id]);
+    if (!list.length) return { teamId: '', why: `لا يوجد فريق مفتوح فى مرحلة ${band.stage}` };
+    const free = list.find(t => count(t.id) < Number(band.maxMembers));
+    if (!free) return { teamId: '', why: `كل فرق ${band.stage} ممتلئة` };
+    planned[free.id] = (planned[free.id] || 0) + 1;
+    return { teamId: free.id, why: '' };
+  };
+  const ok = [], bad = [];
+  items.forEach(({ cols, r }, i) => {
+    const line = i + 2, get = k => (k != null && k >= 0 ? String(r[k] == null ? '' : r[k]).trim() : '');
+    const name = get(cols.name), nid = digitsOnly(get(cols.nid)), addr = get(cols.addr), mob = digitsOnly(get(cols.mob));
+    if (!name && !nid) return;
+    if (!name) return bad.push(`صف ${line}: الاسم فارغ`);
+    if (nid && !/^[23]\d{13}$/.test(nid)) return bad.push(`صف ${line}: الرقم القومى ${nid} غير صحيح`);
+    const info = nid ? nidInfo(nid) : null, g = info ? (info.male ? 'M' : 'F') : DASH.gender;
+    const ex = nid ? existing[nid] : null;
+    if (ex) {
+      const set = {};
+      if (!ex.name && name) set.name = name;
+      if (!ex.address && addr) set.address = addr;
+      if (!ex.mobile && mob) set.mobile = mob;
+      let why = '';
+      if (!DASH.rows.teams[ex.teamId]) { const p = place(g, info); if (p.teamId) set.teamId = p.teamId; why = p.why; }
+      if (Object.keys(set).length) ok.push({ id: ex.id, update: true, set, label: name, why: set.teamId ? '' : why });
+      return;
+    }
+    let p = { teamId: '', why: 'بدون رقم قومى، لا يمكن حساب السن' };
+    if (info) p = place(g, info);
+    ok.push({ id: crypto.randomUUID(), update: false, set: { name, nid, address: addr, mobile: mob, teamId: p.teamId, gender: g, active: true }, label: name, why: p.why });
+  });
+  return { ok, bad };
+}
+function renderImportPreview() {
+  const { ok, bad } = IMPORT, byStage = {}, reasons = {};
+  let added = 0, upd = 0, unplaced = 0;
+  ok.forEach(x => {
+    if (x.update) upd++; else added++;
+    if (x.set.teamId) { const t = DASH.rows.teams[x.set.teamId] || {}; const k = `${gName(t.gender || 'M')} — ${t.stage}`; byStage[k] = (byStage[k] || 0) + 1; }
+    else if (x.why) { unplaced++; reasons[x.why] = (reasons[x.why] || 0) + 1; }
+  });
+  const stages = Object.entries(byStage).map(([k, v]) => `${esc(k)}: ${v}`).join('، ') || '—';
+  const why = Object.entries(reasons).map(([k, v]) => `${esc(k)} (${v})`).join('<br>');
+  $('importBox').classList.remove('hidden');
+  $('importBox').innerHTML = `<h3 style="margin-top:0">معاينة الاستيراد</h3>
+    <p>${added} عضو جديد، ${upd} عضو موجود يُكمَّل، ${bad.length} صف مرفوض.</p>
+    <p>التوزيع على الفرق حسب السن: ${stages}</p>
+    ${unplaced ? `<div class="chk w">بدون فريق: ${unplaced}<br>${why}<br>يمكن توزيعهم من جدول الأعضاء بعد الاستيراد.</div>` : ''}
+    ${bad.length ? '<div class="chk e">' + bad.slice(0, 20).map(esc).join('<br>') + (bad.length > 20 ? '<br>…' : '') + '</div>' : ''}
+    <div class="row" style="margin-top:8px"><button class="act" type="button" id="btnImportApply" ${ok.length ? '' : 'disabled'}>استيراد ${ok.length} صف</button>
+    <button class="act quiet" type="button" id="btnImportCancel">إلغاء</button></div>`;
+}
 $('importBox').addEventListener('click', async e => {
   if (e.target.closest('#btnImportCancel')) { IMPORT = null; $('importBox').classList.add('hidden'); return; }
   if (!e.target.closest('#btnImportApply') || !IMPORT) return;
-  const rows = IMPORT;
+  const rows = IMPORT.ok;
   try {
     const r = await api('sync', { changes: rows.map(x => ({ t: 'members', id: x.id, set: x.set })), since: DASH.rev });
     DASH.rev = r.rev; applyRows(r.rows || []);
