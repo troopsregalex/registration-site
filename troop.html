@@ -330,8 +330,6 @@ function lockedTeams() {
 }
 async function dashChecks() {
   const c = await api('teamCheck'); DASH.checks = c.checks; DASH.bands = c.bands;
-  /* the teams whose forms the admin has sent: they can download their .docx */
-  DASH.formsSent = new Set((await api('teamFormsSent')).teamIds || []);
 }
 function saveB64(b64, name, mime) {
   const bin = atob(b64), u = new Uint8Array(bin.length);
@@ -346,9 +344,11 @@ document.addEventListener('click', async e => {
   catch (err) { msg(explain(err), false); }
 });
 async function dashLoad() {
-  const r = await api('load');
+  /* one call for the rows, the checks and the teams whose forms the admin has sent (they can download their .docx) */
+  const r = await api('dashboard');
   DASH.rev = r.rev; DASH.rows = { teams: {}, members: {}, leaders: {}, submissions: {}, settings: {} };
-  applyRows(r.rows); await dashChecks(); dashRender();
+  DASH.checks = r.checks; DASH.bands = r.bands; DASH.formsSent = new Set(r.formsSent || []);
+  applyRows(r.rows); dashRender();
 }
 async function dashSave(changes) {
   const r = await api('sync', { changes, since: DASH.rev });
