@@ -22,6 +22,9 @@
   .ov { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .ov h3 { font-size: .98rem; margin: 0 0 8px; }
   @media (max-width: 700px) { .ov { grid-template-columns: 1fr; } }
+  .pick button { padding: 7px 14px; font-size: 1rem; border: 0; border-radius: 8px; background: #2c4f7c; color: #fff; cursor: pointer; }
+  .pick button:disabled { opacity: .6; cursor: default; }
+  .pick .pmsg { color: #8a1c1c; font-size: .9rem; }
   .pick select { padding: 7px 10px; font-size: 1rem; border: 1px solid #c9ced9; border-radius: 8px; }
   .msg { padding: 12px 14px; border-radius: 8px; background: #fbe9e9; color: #8a1c1c; line-height: 1.7; }
 </style>
@@ -111,7 +114,15 @@ function render() {
     const now = new Date(), y0 = now.getFullYear(), defY = now.getMonth() + 1 < 6 ? y0 : y0 + 1;
     document.getElementById('pick').innerHTML = `<strong>السن فى:</strong>
       <select id="pickM" aria-label="الشهر">${MONTHS.map((n, i) => `<option value="${i + 1}"${i === 5 ? ' selected' : ''}>${n}</option>`).join('')}</select>
-      <select id="pickY" aria-label="السنة">${[y0 - 1, y0, y0 + 1, y0 + 2].map(y => `<option value="${y}"${y === defY ? ' selected' : ''}>${y}</option>`).join('')}</select>`;
+      <select id="pickY" aria-label="السنة">${[y0 - 1, y0, y0 + 1, y0 + 2].map(y => `<option value="${y}"${y === defY ? ' selected' : ''}>${y}</option>`).join('')}</select>
+      <button type="button" id="refresh">تحديث</button><span class="pmsg" id="pickMsg"></span>`;
+    document.getElementById('refresh').addEventListener('click', async e => {
+      const b = e.currentTarget, msg = document.getElementById('pickMsg');
+      b.disabled = true; msg.textContent = '';
+      try { const v2 = await call('wsView', { workspaceId: id }); BANDS = v2.bands || {}; DATA = v2; render(); }
+      catch (err) { msg.textContent = 'تعذر التحديث: ' + err.message; }
+      finally { b.disabled = false; }
+    });
     document.getElementById('pickM').addEventListener('change', render);
     document.getElementById('pickY').addEventListener('change', render);
     document.getElementById('pick').hidden = false;
