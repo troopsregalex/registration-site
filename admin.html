@@ -69,6 +69,7 @@
       <h2 style="margin-top:0">الطابور <span id="deadline" class="muted"></span></h2>
       <p class="muted">الدفعات التي تنتظر خطوة من الإدارة. الطباعة تسجل وقت الطباعة فقط.</p>
       <div id="queue"></div>
+      <div id="review" class="card hidden" style="margin-top:12px"></div>
     </section>
 
     <section id="tab-requests" class="card hidden">
@@ -275,15 +276,71 @@ async function loadQueue() {
     if (!q.queue.length) { $('queue').innerHTML = '<p class="muted">لا توجد دفعات تنتظر الإدارة.</p>'; return; }
     $('queue').innerHTML = `<table><thead><tr><th>الفريق</th><th>السنة</th><th>الجمعية</th><th>الفرق</th><th>الحالة</th><th>المطلوب</th><th>إجراء</th></tr></thead><tbody>` +
       q.queue.map(b => {
-        const btn = b.needs in NEEDS ? `<button class="act" data-step="${esc(b.needs)}" data-id="${esc(b.id)}" data-ws="${esc(b.workspaceId)}">${NEEDS[b.needs]}</button>` : '';
+        /* the batch is read in full first (مراجعة), then approved there; the forms are downloaded once approved */
+        const rev = `<button class="act" data-act="review" data-id="${esc(b.id)}" data-ws="${esc(b.workspaceId)}" data-status="${esc(b.status)}">مراجعة</button>`;
+        const dl = ['approved', 'stamped', 'ready', 'picked_up'].includes(b.status) ? `<button class="act quiet" data-act="dl" data-id="${esc(b.id)}" data-ws="${esc(b.workspaceId)}">تنزيل الاستمارات (docx)</button>` : '';
+        const btn = b.needs in NEEDS && b.needs !== 'approve' ? `<button class="act" data-step="${esc(b.needs)}" data-id="${esc(b.id)}" data-ws="${esc(b.workspaceId)}">${NEEDS[b.needs]}</button>` : '';
         const ret = `<button class="act warn" data-step="return" data-id="${esc(b.id)}" data-ws="${esc(b.workspaceId)}">إرجاع</button>`;
         return `<tr><td>${esc(b.workspaceName)}</td><td>${esc(b.regYear)}</td><td>${esc(AFF[b.gender] || b.gender)}</td><td>${esc(b.teams)}</td>
           <td>${esc(STATUS[b.status] || b.status)}${b.printedAt ? ' <span class="badge">مطبوعة</span>' : ''}</td>
-          <td><span class="badge ${b.daysLeft <= 30 ? 'urgent' : ''}">${esc(b.needs)}</span></td><td>${btn} ${ret}</td></tr>`;
+          <td><span class="badge ${b.daysLeft <= 30 ? 'urgent' : ''}">${esc(b.needs)}</span></td><td>${rev} ${dl} ${btn} ${ret}</td></tr>`;
       }).join('') + '</tbody></table>';
   } catch (e) { $('queue').innerHTML = `<p class="muted">${esc(explain(e))}</p>`; }
 }
+function saveB64(b64, name, mime) {
+  const bin = atob(b64), u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([u], { type: mime })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+async function downloadForms(ws, id) {
+  try {
+    const f = await api('batchFormsFile', { workspaceId: ws, submissionId: id });
+    saveB64(f.b64, f.name, f.mime); msg('تم تنزيل الاستمارات.', true);
+  } catch (err) { msg(explain(err), false); }
+}
+/* the whole batch on one page: the settings, every team with its leaders and members */
+async function openReview(ws, id, status) {
+  const panel = $('review');
+  panel.classList.remove('hidden'); panel.dataset.ws = ws; panel.dataset.id = id;
+  panel.innerHTML = '<p class="muted">جارٍ التحميل…</p>';
+  try {
+    const r = await api('batchReview', { workspaceId: ws, submissionId: id });
+    const tf = r.teamForm || {};
+    const teams = r.teams.map(t => `<div class="card" style="margin:8px 0"><h3 style="margin-top:0">${esc(t.stage)} — فريق ${esc(t.number)} <span class="badge">${t.members.length} عضو</span></h3>
+      <p>القائد: ${esc(t.leader || '—')} · المساعد: ${esc(t.asst1 || '—')}${t.asst2 ? ' · المساعد الثانى: ' + esc(t.asst2) : ''}</p>
+      <table><thead><tr><th>الاسم</th><th>الرقم القومى</th><th>الموبايل</th></tr></thead><tbody>` +
+      t.members.map(m => `<tr><td>${esc(m.name)}</td><td dir="ltr">${esc(m.nid)}</td><td dir="ltr">${esc(m.mobile)}</td></tr>`).join('') +
+      '</tbody></table></div>').join('');
+    const approve = status === 'submitted' ? '<button class="act" type="button" data-act="approveReview">موافقة وإنشاء الاستمارات</button>' : '';
+    const dl = r.forms ? '<button class="act quiet" type="button" data-act="dlReview">تنزيل الاستمارات (docx)</button>' : '';
+    panel.innerHTML = `<h2 style="margin-top:0">مراجعة الدفعة — ${esc(AFF[r.gender] || r.gender)} ${esc(r.regYear)}</h2>
+      <p class="muted">اسم الفريق: ${esc(tf.teamName || '—')} · القطاع: ${esc(tf.sector || '—')} · الهيئة: ${esc(tf.body || '—')} · المقر: ${esc(tf.hq || '—')}</p>
+      <p>${approve} ${dl} <button class="act quiet" type="button" data-act="closeReview">إغلاق</button></p>
+      <p class="muted">عدد الفرق: ${r.teams.length}</p>${teams}`;
+  } catch (err) { panel.innerHTML = `<p class="muted">${esc(explain(err))}</p>`; }
+}
+$('review').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const panel = $('review'), ws = panel.dataset.ws, id = panel.dataset.id;
+  if (b.dataset.act === 'closeReview') { panel.classList.add('hidden'); return; }
+  if (b.dataset.act === 'dlReview') { downloadForms(ws, id); return; }
+  if (b.dataset.act === 'approveReview') {
+    try {
+      await api('reviewStep', { workspaceId: ws, submissionId: id, step: 'approve' });
+      msg('تمت الموافقة وإنشاء الاستمارات.', true);
+      await loadQueue(); await openReview(ws, id, 'approved');
+    } catch (err) { msg(explain(err), false); }
+  }
+});
 $('queue').addEventListener('click', async e => {
+  const d = e.target.closest('button[data-act]');
+  if (d) {
+    if (d.dataset.act === 'review') openReview(d.dataset.ws, d.dataset.id, d.dataset.status);
+    if (d.dataset.act === 'dl') downloadForms(d.dataset.ws, d.dataset.id);
+    return;
+  }
   const b = e.target.closest('button[data-step]'); if (!b) return;
   const step = b.dataset.step; let note = '';
   if (step === 'return') { note = prompt('سبب الإرجاع (يظهر للفريق):') || ''; if (!note.trim()) return; }
