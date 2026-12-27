@@ -370,10 +370,10 @@ function dashRender() {
       ${isLocked ? '' : `<div style="margin:6px 0"><button class="act quiet" data-a="editTeam" data-id="${esc(t.id)}">تعديل الفريق</button>
         <button class="act quiet" data-a="addMember" data-id="${esc(t.id)}">إضافة عضو</button>
         <button class="act warn" data-a="delTeam" data-id="${esc(t.id)}">حذف الفريق</button></div>`}
-      ${ms.length ? `<table><thead><tr><th>الاسم</th><th>الرقم القومى</th><th>الموبايل</th><th>العنوان</th><th></th></tr></thead><tbody>` +
+      ${ms.length ? `<details class="teamMembers"><summary>الأعضاء (${ms.length}) — اضغط للعرض</summary><table><thead><tr><th>الاسم</th><th>الرقم القومى</th><th>الموبايل</th><th>العنوان</th><th></th></tr></thead><tbody>` +
         ms.map(m => `<tr><td>${esc(m.name)}</td><td dir="ltr">${esc(m.nid)}</td><td dir="ltr">${esc(m.mobile)}</td><td>${esc(m.address)}</td>
           <td>${isLocked ? '' : `<button class="act quiet" data-a="editMember" data-id="${esc(m.id)}">تعديل</button>
-          <button class="act warn" data-a="delMember" data-id="${esc(m.id)}">حذف</button>`}</td></tr>`).join('') + '</tbody></table>'
+          <button class="act warn" data-a="delMember" data-id="${esc(m.id)}">حذف</button>`}</td></tr>`).join('') + '</tbody></table></details>'
         : '<p class="muted">لا يوجد أعضاء بعد.</p>'}
     </div>`;
   }).join('') : '<p class="muted">لا توجد فرق بعد لهذه النوع. اضغط «فريق جديد».</p>';
