@@ -305,7 +305,7 @@ async function loadSponsorChoices() {
   try {
     SPONSORS = (await api('sponsorsList')).sponsors;
     const active = SPONSORS.filter(x => x.status === 'active');
-    $('cSponsorPick').innerHTML = active.map(x => `<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('') || '<option value="">لا توجد أسماء</option>';
+    $('cSponsorPick').innerHTML = '<option value="">اختر الهيئة المشرفة من القائمة</option>' + active.map(x => `<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('');
     renderSponsors();
   } catch (err) { msg(explain(err), false); }
 }
