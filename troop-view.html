@@ -17,12 +17,16 @@
   th, td { padding: 7px 8px; border-bottom: 1px solid #e5e8ee; text-align: right; vertical-align: top; }
   th { background: #f2f4f8; font-weight: 600; }
   .muted { color: #6b7385; }
+  .pick { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #fff; border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  [hidden] { display: none !important; }
+  .pick select { padding: 7px 10px; font-size: 1rem; border: 1px solid #c9ced9; border-radius: 8px; }
   .msg { padding: 12px 14px; border-radius: 8px; background: #fbe9e9; color: #8a1c1c; line-height: 1.7; }
 </style>
 </head>
 <body>
 <header><strong id="title">عرض الفريق</strong><span class="sub" id="sub"></span><span class="ro">للعرض فقط</span></header>
 <main>
+  <div class="pick" id="pick" hidden></div>
   <div id="out"><p class="muted">جاري التحميل...</p></div>
 </main>
 <script>
@@ -30,8 +34,10 @@
 const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TEAM_G = { M: 'بحرية', F: 'مرشدات' }, PERSON_G = { M: 'ذكر', F: 'أنثى' };
+const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const id = decodeURIComponent(location.hash.replace(/^#/, ''));
 const token = sessionStorage.getItem('adminToken') || '';
+let DATA = null, BANDS = {};
 
 function fail(text) { document.getElementById('out').innerHTML = `<p class="msg">${esc(text)}</p>`; }
 async function call(action, data) {
@@ -46,26 +52,57 @@ function section(title, count, heads, rowsHtml) {
     ? `<table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rowsHtml}</tbody></table>`
     : '<p class="muted">لا يوجد</p>') + '</section>';
 }
+/* the registration reference: the chosen month and year (as the server counts ages) */
+function picked() {
+  return { m: +document.getElementById('pickM').value, y: +document.getElementById('pickY').value };
+}
+function ageAt(birth, ref) {
+  const m = /^(\d{4})-(\d{2})/.exec(birth || ''); if (!m) return null;
+  return Math.floor((ref.y * 12 + ref.m - (+m[1] * 12 + +m[2])) / 12);
+}
+function stageOf(gender, age) {
+  if (age == null) return '';
+  const b = (BANDS[gender] || []).find(x => age >= x.min && (x.max == null || age < x.max));
+  return b ? b.stage : '';
+}
+function render() {
+  const ref = picked();
+  const rows = DATA.rows, of = t => rows.filter(r => r.t === t);
+  const leaders = of('leaders'), teams = of('teams'), members = of('members');
+  const leaderName = lid => { const l = leaders.find(x => x.id === lid); return l ? (l.nameAr || '') : ''; };
+  const teamName = tid => { const t = teams.find(x => x.id === tid); return t ? `${TEAM_G[t.gender] || ''} ${t.stage || ''} — وحدة ${t.number || ''}` : ''; };
+  const order = m => { const st = stageOf(m.gender, ageAt(m.birth, ref)); const i = (BANDS[m.gender] || []).findIndex(x => x.stage === st); return [m.gender, i < 0 ? 99 : i, m.name || '']; };
+  const sorted = members.slice().sort((a, b) => { const x = order(a), y = order(b); return x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : x[1] !== y[1] ? x[1] - y[1] : String(x[2]).localeCompare(String(y[2]), 'ar'); });
+  const membersHtml = sorted.map(m => {
+    const age = ageAt(m.birth, ref);
+    return `<tr><td>${esc(m.name)}</td><td dir="ltr">${esc(m.nid)}</td><td dir="ltr">${esc(m.mobile)}</td><td>${esc(PERSON_G[m.gender] || '')}</td><td>${age == null ? '' : age}</td><td>${esc(stageOf(m.gender, age))}</td><td>${esc(teamName(m.teamId))}</td></tr>`;
+  }).join('');
+  document.getElementById('out').innerHTML =
+    section('الفرق', teams.length, ['النوع', 'المرحلة', 'الوحدة', 'القائد', 'المساعد', 'المساعد الثانى'],
+      teams.map(t => `<tr><td>${esc(TEAM_G[t.gender] || '')}</td><td>${esc(t.stage)}</td><td>${esc(t.number)}</td><td>${esc(leaderName(t.leaderId))}</td><td>${esc(leaderName(t.assistantId))}</td><td>${esc(leaderName(t.assistant2Id))}</td></tr>`).join('')) +
+    section('القادة', leaders.length, ['الاسم', 'الاسم بالإنجليزية', 'الرقم القومى', 'الموبايل', 'النوع'],
+      leaders.map(l => `<tr><td>${esc(l.nameAr)}</td><td dir="ltr">${esc(l.nameEn)}</td><td dir="ltr">${esc(l.nid)}</td><td dir="ltr">${esc(l.mobile)}</td><td>${esc(PERSON_G[l.gender] || '')}</td></tr>`).join('')) +
+    section('الأعضاء حسب المرحلة', members.length, ['الاسم', 'الرقم القومى', 'الموبايل', 'النوع', 'السن', 'المرحلة', 'الوحدة'], membersHtml);
+}
 
 (async () => {
   if (!id) return fail('لا يوجد فريق محدد.');
   if (!token) return fail('سجّل الدخول إلى لوحة الإدارة فى هذا المتصفح أولاً، ثم اضغط «فتح الفريق» من جديد.');
   try {
     const v = await call('wsView', { workspaceId: id });
+    BANDS = v.bands || {}; DATA = v;
     document.getElementById('title').textContent = v.workspace.name;
     document.getElementById('sub').textContent = v.workspace.church ? '— ' + v.workspace.church : '';
     document.title = v.workspace.name + ' — عرض الفريق';
-    const rows = v.rows, of = t => rows.filter(r => r.t === t);
-    const leaders = of('leaders'), teams = of('teams'), members = of('members');
-    const leaderName = lid => { const l = leaders.find(x => x.id === lid); return l ? (l.nameAr || '') : ''; };
-    const teamName = tid => { const t = teams.find(x => x.id === tid); return t ? `${TEAM_G[t.gender] || ''} ${t.stage || ''} — وحدة ${t.number || ''}` : ''; };
-    document.getElementById('out').innerHTML =
-      section('الفرق', teams.length, ['النوع', 'المرحلة', 'الوحدة', 'القائد', 'المساعد', 'المساعد الثانى'],
-        teams.map(t => `<tr><td>${esc(TEAM_G[t.gender] || '')}</td><td>${esc(t.stage)}</td><td>${esc(t.number)}</td><td>${esc(leaderName(t.leaderId))}</td><td>${esc(leaderName(t.assistantId))}</td><td>${esc(leaderName(t.assistant2Id))}</td></tr>`).join('')) +
-      section('القادة', leaders.length, ['الاسم', 'الاسم بالإنجليزية', 'الرقم القومى', 'الموبايل', 'النوع'],
-        leaders.map(l => `<tr><td>${esc(l.nameAr)}</td><td dir="ltr">${esc(l.nameEn)}</td><td dir="ltr">${esc(l.nid)}</td><td dir="ltr">${esc(l.mobile)}</td><td>${esc(PERSON_G[l.gender] || '')}</td></tr>`).join('')) +
-      section('الأعضاء', members.length, ['الاسم', 'الرقم القومى', 'الموبايل', 'النوع', 'الوحدة'],
-        members.map(m => `<tr><td>${esc(m.name)}</td><td dir="ltr">${esc(m.nid)}</td><td dir="ltr">${esc(m.mobile)}</td><td>${esc(PERSON_G[m.gender] || '')}</td><td>${esc(teamName(m.teamId))}</td></tr>`).join(''));
+    /* the month and year to count ages at: the registration month (June) and the year it falls in */
+    const now = new Date(), y0 = now.getFullYear(), defY = now.getMonth() + 1 < 6 ? y0 : y0 + 1;
+    document.getElementById('pick').innerHTML = `<strong>السن فى:</strong>
+      <select id="pickM" aria-label="الشهر">${MONTHS.map((n, i) => `<option value="${i + 1}"${i === 5 ? ' selected' : ''}>${n}</option>`).join('')}</select>
+      <select id="pickY" aria-label="السنة">${[y0 - 1, y0, y0 + 1, y0 + 2].map(y => `<option value="${y}"${y === defY ? ' selected' : ''}>${y}</option>`).join('')}</select>`;
+    document.getElementById('pickM').addEventListener('change', render);
+    document.getElementById('pickY').addEventListener('change', render);
+    document.getElementById('pick').hidden = false;
+    render();
   } catch (err) { fail(err.message === 'NOT_ALLOWED' ? 'هذه الصفحة لمسؤول المنصة فقط.' : 'تعذر تحميل الفريق: ' + err.message); }
 })();
 </script>
