@@ -82,6 +82,11 @@
       <a href="#/units" data-route="units">الفرق</a>
       <a href="#/members" data-route="members">الأعضاء</a>
     </nav>
+    <div class="regbar" id="regBar" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:8px 14px;background:#fff;border-bottom:1px solid #e5e8ee">
+      <label>شهر التسجيل <select id="regMonth" aria-label="شهر التسجيل"></select></label>
+      <label>سنة التسجيل <select id="regYear" aria-label="سنة التسجيل"></select></label>
+      <span class="muted">السن يُحسب فى هذا التاريخ فى كل الشاشات</span>
+    </div>
     <div id="msg" class="msg" role="status"></div>
     <div class="gtabs gbar" id="gbar">
       <button class="act quiet on" data-g="M">بحرية</button>
@@ -154,10 +159,7 @@
         <div class="pane-head">
           <h3>الأعضاء <span id="memCount" class="muted"></span></h3>
           <div class="row">
-            <label class="regm">شهر التسجيل
-              <select id="regMonth" aria-label="شهر التسجيل"></select>
-            </label>
-            <input type="search" id="memSearch" placeholder="بحث بالاسم أو الرقم القومى" aria-label="بحث">
+              <input type="search" id="memSearch" placeholder="بحث بالاسم أو الرقم القومى" aria-label="بحث">
             <select id="memFilter" aria-label="تصفية">
               <option value="">كل الأعضاء</option>
               <option value="problems">بها مشاكل</option>
@@ -191,6 +193,7 @@ const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspU
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let token = sessionStorage.getItem('troopToken') || '';
+let LAST_ROWS = null;
 
 function msg(text, ok, where) { const m = $(where || 'msg'); m.textContent = text; m.className = 'msg ' + (ok ? 'ok' : 'err'); if (!text) m.className = 'msg'; }
 function explain(e) {
@@ -231,6 +234,7 @@ async function start() {
 
 /* the rows of the troop's database: leaders and their requests */
 function render(rows) {
+  LAST_ROWS = rows;
   const reqs = rows.filter(r => r.t === 'leaderRequests').sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
   const pending = reqs.filter(r => r.status === 'pending');
   $('pendingCount').textContent = pending.length ? `— ${pending.length} في الانتظار` : '';
@@ -374,7 +378,7 @@ $('btnNewTeam').addEventListener('click', () => openTeam(null));
 $('btnTeamsAll').addEventListener('click', async () => {
   const b = $('btnTeamsAll'); b.disabled = true;
   try {
-    const r = await api('teamsCreateAll', { regMonth: regMonth() });
+    const r = await api('teamsCreateAll', { regMonth: regMonth(), regYear: regRef().y });
     await dashSave([]); // bring the new teams into the page
     msg(r.created ? `تم إنشاء ${r.created} فريق بدون قادة. عيّن القادة من الفرق.` : 'كل الفرق المطلوبة موجودة بالفعل.', true);
   } catch (err) { msg(explain(err), false); }
@@ -451,10 +455,10 @@ function showView(v) {
   document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.route === v));
   $('gbar').classList.toggle('hidden', v === 'requests');
   if (changed) hideBoxes();
-  if (v === 'members') { fillRegMonth(); renderMembersPane(); }
+  if (v === 'members') renderMembersPane();
   if (v === 'leaders') renderLeadersPane();
 }
-function route() { const v = location.hash.replace(/^#\//, ''); showView(VIEWS.includes(v) ? v : 'requests'); }
+function route() { fillRegMonth(); const v = location.hash.replace(/^#\//, ''); showView(VIEWS.includes(v) ? v : 'requests'); }
 window.addEventListener('hashchange', route);
 
 const digitsOnly = s => String(s || '').replace(/\D/g, '');
@@ -470,16 +474,20 @@ function nidInfo(n) {
 const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 /* the month a member's age is counted to: the next occurrence of the chosen month (June by default) */
 function regMonth() { const v = +(localStorage.getItem('regMonth') || 6); return v >= 1 && v <= 12 ? v : 6; }
-function regRef() { const now = new Date(), m = regMonth(); return { y: (now.getMonth() + 1 < m) ? now.getFullYear() : now.getFullYear() + 1, m }; }
+/* the registration year: the one picked, or the year of the next chosen month */
+function regYearPicked() { const v = +(localStorage.getItem('regYear') || 0); return v >= 2000 && v <= 2100 ? v : 0; }
+function regRef() { const now = new Date(), m = regMonth(), y = regYearPicked() || ((now.getMonth() + 1 < m) ? now.getFullYear() : now.getFullYear() + 1); return { y, m }; }
 function fillRegMonth() {
   const sel = $('regMonth'), cur = regMonth(), r = regRef();
+  const ys = $('regYear'), y0 = new Date().getFullYear();
+  ys.innerHTML = [y0 - 1, y0, y0 + 1, y0 + 2].map(y => `<option value="${y}"${y === r.y ? ' selected' : ''}>${y}</option>`).join('');
   sel.innerHTML = MONTHS_AR.map((n, i) => `<option value="${i + 1}"${i + 1 === cur ? ' selected' : ''}>${n}</option>`).join('');
   sel.title = `السن محسوب فى ${MONTHS_AR[cur - 1]} ${r.y}`;
 }
-$('regMonth').addEventListener('change', e => {
-  localStorage.setItem('regMonth', e.target.value);
-  fillRegMonth(); renderMembersPane();
-});
+/* the ages on every screen follow the month and year picked */
+function refreshAges() { fillRegMonth(); if (LAST_ROWS) render(LAST_ROWS); dashRender(); renderMembersPane(); }
+$('regMonth').addEventListener('change', e => { localStorage.setItem('regMonth', e.target.value); refreshAges(); });
+$('regYear').addEventListener('change', e => { localStorage.setItem('regYear', e.target.value); refreshAges(); });
 function ageOf(info) { if (!info) return ''; const r = regRef(); return Math.floor(((r.y * 12 + r.m) - (info.by * 12 + info.bm)) / 12); }
 const teamLabelOf = t => t ? `${t.stage} — فريق ${t.number}` : '';
 const teamsOfG = g => rowsOf('teams').filter(t => (t.gender || 'M') === g)
