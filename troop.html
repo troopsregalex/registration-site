@@ -366,6 +366,7 @@ function dashRender() {
         pool.filter(l => !taken.includes(l.id)).map(l => `<option value="${esc(l.id)}"${l.id === t[f] ? ' selected' : ''}>${esc(l.nameAr || '')}</option>`).join('') + '</select></label>';
     }).join(' ');
     return `<div class="team ${isLocked ? 'locked' : ''}">
+      <label class="pick"><input type="checkbox" class="teamPick" data-team="${esc(t.id)}" ${isLocked ? 'disabled' : ''} ${UNPICKED.has(t.id) ? '' : 'checked'}> إرسال هذا الفريق</label>
       <h3>${esc(t.stage)} — فريق ${esc(t.number)} <span class="badge">${ms.length} عضو</span>
         ${isLocked ? '<span class="badge">مرسل للتسجيل</span>' : ''}</h3>
       ${isLocked ? `<div class="muted">القادة: ${names.length ? names.map(esc).join('، ') : 'لم يُختر قائد'}</div>`
@@ -389,12 +390,19 @@ function leadersNeededOf(band, count) {
   return (band.asstAbove != null && band.asstAbove !== '' && count > +band.asstAbove) ? 2 : 1;
 }
 function needLabelOf(n) { return n <= 1 ? 'قائد' : n === 2 ? 'قائد + مساعد' : 'قائد + ' + (n - 1) + ' مساعدين'; }
+/* the teams the troop will send: this gender's teams that are not with the admin and that are ticked */
+const UNPICKED = new Set();
+function sendTeamIds(g) {
+  const locked = lockedTeams();
+  return rowsOf('teams').filter(t => (t.gender || 'M') === g && !locked[t.id] && !UNPICKED.has(t.id)).map(t => t.id);
+}
 function renderSend(g) {
   const batches = rowsOf('submissions').filter(x => x.gender === g && x.status !== 'returned');
   if (batches.length) { $('sendBar').innerHTML = `<b>تم إرسال الدفعة</b> — ${esc(BATCH_STATUS[batches[0].status] || batches[0].status)}`; return; }
   const y = new Date().getFullYear(), defY = new Date().getMonth() >= 5 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
+  const n = sendTeamIds(g).length;
   $('sendBar').innerHTML = `<div class="row"><label style="margin:0">سنة التسجيل للدفعة <input id="sendYear" value="${defY}" style="width:150px"></label>
-    <button class="act" type="button" id="btnSend">إرسال للتسجيل</button></div>
+    <button class="act" type="button" id="btnSend" ${n ? '' : 'disabled'}>إرسال ${n} فريق للتسجيل</button>
     <div class="muted">لن تُعدَّل الفرق بعد الإرسال حتى يعيدها المسؤول أو تكتمل.</div>`;
 }
 function renderBatches(g) {
@@ -911,12 +919,19 @@ $('btnExportLeaders').addEventListener('click', async () => {
 
 $('sendBar').addEventListener('click', async e => {
   if (!e.target.closest('#btnSend')) return;
-  const regYear = $('sendYear').value.trim(), g = DASH.gender;
+  const regYear = $('sendYear').value.trim(), g = DASH.gender, teamIds = sendTeamIds(g);
+  if (!teamIds.length) { msg('اختر فريقاً واحداً على الأقل للإرسال.', false); return; }
   try {
-    await api('submit', { gender: g, regYear });
-    msg('تم إرسال الدفعة للتسجيل.', true);
+    await api('submit', { gender: g, regYear, teamIds });
+    UNPICKED.clear();
+    msg('تم إرسال ' + teamIds.length + ' فريق للتسجيل.', true);
     await dashLoad();
   } catch (err) { msg(dashErr(err), false); }
+});
+$('teams').addEventListener('change', e => {
+  const c = e.target.closest('input.teamPick'); if (!c) return;
+  if (c.checked) UNPICKED.delete(c.dataset.team); else UNPICKED.add(c.dataset.team);
+  dashRender();
 });
 </script>
 </body>
