@@ -542,8 +542,8 @@ const MEM_HEAD = ['الاسم رباعي', 'الرقم القومى', 'العن�
 const MEM_WIDTHS = [34, 18, 44, 16, 16, 12, 6, 14];
 const gName = g => g === 'F' ? 'مرشدات' : 'بحرية';
 $('btnMemTemplate').addEventListener('click', async () => {
-  const blob = await XLSX.writeXlsx(['الاسم رباعي', 'الرقم القومى', 'العنوان', 'الموبايل', 'الفريق'], [], 'الأعضاء',
-    { textCols: 4, widths: [34, 18, 44, 16, 16], fillCols: 4 });
+  const blob = await XLSX.writeXlsx(['الاسم رباعي', 'الرقم القومى', 'العنوان', 'الموبايل'], [], 'الأعضاء',
+    { textCols: 4, widths: [34, 18, 44, 16], fillCols: 4 });
   excelDownload(`قالب الأعضاء - ${gName(DASH.gender)}.xlsx`, blob);
 });
 $('btnExportMembers').addEventListener('click', async () => {
