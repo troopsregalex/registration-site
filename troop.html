@@ -108,12 +108,19 @@ function render(rows) {
   const reqs = rows.filter(r => r.t === 'leaderRequests').sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
   const pending = reqs.filter(r => r.status === 'pending');
   $('pendingCount').textContent = pending.length ? `— ${pending.length} في الانتظار` : '';
-  $('requests').innerHTML = reqs.length ? `<table><thead><tr><th>الاسم</th><th>الرقم القومى</th><th>الموبايل</th><th>العنوان</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>` +
+  $('requests').innerHTML = reqs.length ? `<table><thead><tr><th>الاسم</th><th>النوع</th><th>الرقم القومى</th><th>الموبايل</th><th>البيانات</th><th>المرفقات</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>` +
     reqs.map(q => {
       const act = q.status === 'pending' ? `<button class="act" data-d="approve" data-id="${esc(q.id)}">موافقة</button><button class="act warn" data-d="reject" data-id="${esc(q.id)}">رفض</button>` : '';
       const st = { pending: 'في الانتظار', approved: 'موافق عليه', rejected: 'مرفوض' }[q.status] || q.status;
-      return `<tr><td>${esc(q.nameAr)}${q.nameEn ? '<br><span class="muted" dir="ltr">' + esc(q.nameEn) + '</span>' : ''}</td><td dir="ltr">${esc(q.nid)}</td>
-        <td dir="ltr">${esc(q.mobile)}</td><td>${esc(q.address)}</td><td>${esc(st)}${q.note ? '<br><span class="muted">' + esc(q.note) + '</span>' : ''}</td><td>${act}</td></tr>`;
+      const files = [['photo', 'الصورة'], ['idFront', 'البطاقة (وجه)'], ['idBack', 'البطاقة (ظهر)'], ['scoutQualCert', 'شهادة الإجازة']]
+        .filter(([k]) => q[k] && q[k].fileId).map(([k, label]) => `<button class="act quiet" data-view="${esc(q[k].fileId)}">${label}</button>`).join('');
+      const data = [q.birthPlace && 'محل الميلاد: ' + q.birthPlace, q.address && 'العنوان: ' + q.address,
+        q.job && 'الوظيفة: ' + q.job, q.qualification && 'المؤهل: ' + q.qualification, q.scoutQual && 'الإجازة: ' + q.scoutQual]
+        .filter(Boolean).map(esc).join('<br>');
+      return `<tr><td>${esc(q.nameAr)}${q.nameEn ? '<br><span class="muted" dir="ltr">' + esc(q.nameEn) + '</span>' : ''}</td>
+        <td>${q.gender === 'F' ? 'أنثى' : q.gender === 'M' ? 'ذكر' : ''}</td><td dir="ltr">${esc(q.nid)}</td>
+        <td dir="ltr">${esc(q.mobile)}</td><td class="muted">${data}</td><td>${files}</td>
+        <td>${esc(st)}${q.note ? '<br><span class="muted">' + esc(q.note) + '</span>' : ''}</td><td>${act}</td></tr>`;
     }).join('') + '</tbody></table>' : '<p class="muted">لا توجد طلبات.</p>';
 
   const leaders = rows.filter(r => r.t === 'leaders');
@@ -124,6 +131,15 @@ function render(rows) {
 }
 
 $('requests').addEventListener('click', async e => {
+  const v = e.target.closest('button[data-view]');
+  if (v) {
+    try {
+      const f = await api('leaderFile', { fileId: v.dataset.view });
+      const bytes = Uint8Array.from(atob(f.b64), c => c.charCodeAt(0));
+      window.open(URL.createObjectURL(new Blob([bytes], { type: f.mime })), '_blank');
+    } catch (err) { msg(explain(err), false); }
+    return;
+  }
   const b = e.target.closest('button[data-d]'); if (!b) return;
   let note = '';
   if (b.dataset.d === 'reject') { note = prompt('سبب الرفض (يظهر للقائد):') || ''; if (!note.trim()) return; }
