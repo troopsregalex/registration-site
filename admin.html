@@ -273,7 +273,7 @@ async function loadRequests() {
         if (q.status === 'approved') act = `<button class="act" data-r="create" data-id="${esc(q.id)}">إنشاء الفريق</button><button class="act warn" data-r="reject" data-id="${esc(q.id)}">رفض</button>`;
         return `<tr><td>${esc(q.church)}${q.churchNew ? ' <span class="badge urgent">كنيسة جديدة: أضفها من تبويب الكنائس</span>' : ''}</td><td>${esc(q.group)}</td><td>${esc(q.priest)}</td>
           <td>${esc(q.leaderName)}<br><span class="muted" dir="ltr">${esc(q.leaderPhone)}</span></td>
-          <td>${esc(q.regOfficer)}<br><span class="muted" dir="ltr">${esc(q.regOfficerPhone)}</span>${q.email ? `<br><span class="muted" dir="ltr">${esc(q.email)}</span>` : ''}</td>
+          <td>${esc(q.regOfficer)}<br><span class="muted" dir="ltr">${esc(q.regOfficerPhone)}</span>${q.email ? `<br><span class="muted" dir="ltr">${esc(q.email)}</span>` : ''}${q.username ? `<br><span class="muted" dir="ltr">${esc(q.username)}</span>` : ''}</td>
           <td>${(q.associations || []).map(c => esc(AFF[c] || c)).join(' + ')}</td>
           <td>${esc(REQ[q.status] || q.status)}</td><td>${act}</td></tr>`;
       }).join('') + '</tbody></table>';
@@ -305,7 +305,8 @@ async function openCreate(q) {
   $('cOwnAssoc').checked = own; $('cSponsorOwn').value = own ? (q.assocName || '') : ''; showOwn();
   $('cSponsorAddress').value = own ? (q.assocAddress || '') : '';
   loadSponsorChoices();
-  $('cUser').value = ''; $('cPin').value = ''; $('cEmail').value = q && q.email ? q.email : '';
+  $('cUser').value = q && q.username ? q.username : ''; $('cPin').value = ''; $('cEmail').value = q && q.email ? q.email : '';
+  $('cPin').placeholder = q && q.username ? 'الرقم الذى اختاره الفريق فى الاستمارة' : ''; $('cPin').required = !(q && q.username);
   const want = q ? (q.associations || []) : [];
   $('cAffs').innerHTML = '<span class="muted">الجمعية:</span> ' + ['M', 'F', 'Y', 'A'].map(c =>
     `<label><input type="checkbox" class="cAff" value="${c}" ${want.includes(c) ? 'checked' : ''}> ${esc(AFF[c])}</label>`).join(' ');
@@ -406,7 +407,7 @@ $('createForm').addEventListener('submit', async e => {
   if (!$('cSponsorAddress').value.trim()) need.push('عنوان الهيئة المشرفة');
   if (!affs.length) need.push('الجمعية (اختر واحدة أو أكثر)');
   if (!$('cUser').value.trim()) need.push('اسم مستخدم الفريق');
-  if (!/^\d{6,12}$/.test($('cPin').value)) need.push('الرقم السرى (6 إلى 12 رقماً)');
+  if (!(q && q.username) && !/^\d{6,12}$/.test($('cPin').value)) need.push('الرقم السرى (6 إلى 12 رقماً)');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($('cEmail').value.trim())) need.push('البريد الإلكترونى');
   if (need.length) { msg('ناقص أو غير صحيح: ' + need.join('، '), false); return; }
   try {
@@ -414,7 +415,8 @@ $('createForm').addEventListener('submit', async e => {
       sponsorName: ownAssoc() ? $('cSponsorOwn').value.trim() : $('cSponsorPick').value, sponsorAddress: $('cSponsorAddress').value.trim(), affiliations: affs,
       username: $('cUser').value.trim(), pin: $('cPin').value, email: $('cEmail').value.trim(), loginName: $('cName').value.trim() });
     if (q) await api('requestSet', { id: q.id, status: 'created', workspaceId: made.workspaceId });
-    if (made.mailed) msg('تم إنشاء الفريق، وأُرسلت بيانات الدخول إلى ' + $('cEmail').value.trim() + '.', true);
+    if (made.mailed === null) msg('تم إنشاء الفريق. الفريق دخل بالاسم والرقم السرى اللذين اختارهما فى الاستمارة.', true);
+    else if (made.mailed) msg('تم إنشاء الفريق، وأُرسلت بيانات الدخول إلى ' + $('cEmail').value.trim() + '.', true);
     else msg('تم إنشاء الفريق، لكن تعذر إرسال البريد (' + (made.mailError || '') + '). أرسل اسم المستخدم والرقم السرى للفريق يدوياً.', false);
     $('createBox').classList.add('hidden'); if (q) loadRequests(); loadTroops();
     openImport(made.workspaceId, $('cName').value.trim());

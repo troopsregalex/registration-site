@@ -65,6 +65,10 @@
     <input id="regOfficerPhone" type="tel" inputmode="tel" required autocomplete="off">
     <label for="regEmail">البريد الإلكترونى لمسؤول التسجيل <span class="hint">(يُرسل عليه اسم المستخدم والرقم السرى عند اعتماد الفريق)</span></label>
     <input id="regEmail" type="email" required autocomplete="off" dir="ltr">
+    <label for="regUser">اسم المستخدم للدخول إلى صفحة الفريق <span class="hint">(حروف إنجليزية وأرقام، ٣ أحرف على الأقل)</span></label>
+    <input id="regUser" required autocomplete="off" dir="ltr" maxlength="60">
+    <label for="regPin">الرقم السرى للدخول <span class="hint">(٦ إلى ١٢ رقماً)</span></label>
+    <input id="regPin" type="password" inputmode="numeric" required autocomplete="new-password" minlength="6" maxlength="12">
 
     <fieldset id="assocs">
       <legend>الجمعية <span class="hint" dir="rtl">(جمعية واحدة، أو مرشدات مع جمعية أخرى)</span></legend>
@@ -112,6 +116,10 @@ function errorText(message) {
   if (code === 'REQUIRED') return 'أكمل كل الحقول المطلوبة.';
   if (code === 'TOO_LONG') return 'نص أحد الحقول طويل جداً.';
   if (code === 'BAD_PHONE') return 'رقم الهاتف غير صحيح (٨ إلى ١٥ رقماً).';
+  if (code === 'BAD_EMAIL') return 'البريد الإلكترونى غير صحيح.';
+  if (code === 'BAD_USERNAME') return 'اسم المستخدم: حروف إنجليزية وأرقام (٣ أحرف على الأقل).';
+  if (code === 'BAD_PIN') return 'الرقم السرى: من ٦ إلى ١٢ رقماً.';
+  if (code === 'USERNAME_TAKEN') return 'اسم المستخدم مستخدم من قبل. اختر اسماً آخر.';
   return ERRORS[code] || 'حدث خطأ. حاول مرة أخرى.';
 }
 
@@ -191,7 +199,7 @@ $('reqForm').addEventListener('submit', async e => {
     group: $('group').value.trim(), priest: $('priest').value.trim(),
     leaderName: $('leaderName').value.trim(), leaderPhone: $('leaderPhone').value.trim(),
     regOfficer: $('regOfficer').value.trim(), regOfficerPhone: $('regOfficerPhone').value.trim(),
-    email: $('regEmail').value.trim(),
+    email: $('regEmail').value.trim(), username: $('regUser').value.trim().toLowerCase(), pin: $('regPin').value,
     associations: picked,
     hasAssoc: $('hasAssoc').checked, assocName: $('assocName').value.trim(), assocAddress: $('assocAddress').value.trim()
   };
