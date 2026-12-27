@@ -263,7 +263,9 @@ async function openCreate(q) {
   $('cTitle').textContent = q ? 'إنشاء فريق من الطلب' : 'إنشاء فريق جديد';
   $('cRequest').value = q ? q.id : '';
   $('cName').value = q ? q.group : '';
-  $('cSponsorOwn').value = ''; $('cOwnAssoc').checked = false; showOwn(); $('cSponsorAddress').value = '';
+  const own = !!(q && q.hasAssoc);
+  $('cOwnAssoc').checked = own; $('cSponsorOwn').value = own ? (q.assocName || '') : ''; showOwn();
+  $('cSponsorAddress').value = own ? (q.assocAddress || '') : '';
   loadSponsorChoices();
   $('cUser').value = ''; $('cPin').value = '';
   const want = q ? (q.associations || []) : [];
@@ -295,6 +297,11 @@ function fillChurches(pick) {
   if (pick && list.some(c => c.church === pick)) $('cChurch').value = pick;
 }
 $('cSection').addEventListener('change', () => fillChurches(''));
+/* a name picked from the sponsor list brings its address with it */
+$('cSponsorPick').addEventListener('change', () => {
+  const x = SPONSORS.find(y => y.name === $('cSponsorPick').value);
+  if (x && x.address && !ownAssoc()) $('cSponsorAddress').value = x.address;
+});
 const ownAssoc = () => $('cOwnAssoc').checked;
 function showOwn() { $('cOwnWrap').classList.toggle('hidden', !ownAssoc()); $('cPickWrap').classList.toggle('hidden', ownAssoc()); }
 $('cOwnAssoc').addEventListener('change', showOwn);
