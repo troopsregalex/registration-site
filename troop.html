@@ -175,11 +175,17 @@
             <label class="act quiet" style="cursor:pointer">Import Excel <input type="file" id="importFile" accept=".xlsx,.csv,.txt" style="display:none"></label>
           </div>
         </div>
+        <div id="memBulk" class="row" style="display:none;align-items:center;gap:8px;background:#fff8e6;padding:8px 10px;border-radius:8px">
+          <span id="memSelN" class="muted"></span>
+          <button class="act quiet" type="button" id="btnBulkExport">تصدير المحددين</button>
+          <button class="act warn" type="button" id="btnBulkDelete">حذف المحددين</button>
+          <button class="act quiet" type="button" id="btnBulkClear">إلغاء التحديد</button>
+        </div>
         <p class="muted">السن والميلاد يُحسبان من الرقم القومى، والسن محسوب فى شهر التسجيل المختار أعلاه. الاستيراد يضيف الجدد، ويكمّل الخانات الفارغة للأعضاء الموجودين (بنفس الرقم القومى).</p>
         <div id="importBox" class="panel hidden"></div>
         <div class="tablewrap">
           <table>
-            <thead><tr><th>#</th><th>الاسم رباعي</th><th>الرقم القومى</th><th>العنوان</th><th>الموبايل</th><th>الميلاد</th><th>السن</th><th>المرحلة</th><th>الفريق</th><th>نشط</th><th></th></tr></thead>
+            <thead><tr><th><input type="checkbox" id="memAll" aria-label="اختيار الكل"></th><th>#</th><th>الاسم رباعي</th><th>الرقم القومى</th><th>العنوان</th><th>الموبايل</th><th>الميلاد</th><th>السن</th><th>المرحلة</th><th>الفريق</th><th>نشط</th><th></th></tr></thead>
             <tbody id="memBody"></tbody>
           </table>
         </div>
@@ -564,6 +570,7 @@ function renderMembersPane() {
   $('memBody').innerHTML = shown.map((m, i) => {
     const info = nidInfo(m.nid), t = DASH.rows.teams[m.teamId], lk = t && locked[t.id];
     return `<tr data-id="${esc(m.id)}">
+      <td><input type="checkbox" class="memSel" aria-label="اختيار" ${SELECTED.has(m.id) ? 'checked' : ''}></td>
       <td class="muted">${i + 1}</td>
       <td><input data-k="name" type="text" value="${esc(m.name)}" aria-label="الاسم" ${lk ? 'disabled' : ''}></td>
       <td><input data-k="nid" type="text" class="ltr" value="${esc(m.nid)}" inputmode="numeric" maxlength="14" aria-label="الرقم القومى" ${lk ? 'disabled' : ''}></td>
@@ -575,8 +582,52 @@ function renderMembersPane() {
       <td><select data-k="teamId" aria-label="الفريق" ${lk ? 'disabled' : ''}><option value="">— بدون فريق —</option>${teams.map(x => `<option value="${esc(x.id)}"${x.id === m.teamId ? ' selected' : ''}>${esc(teamLabelOf(x))}</option>`).join('')}</select></td>
       <td><input data-k="active" type="checkbox"${m.active !== false ? ' checked' : ''} aria-label="نشط" ${lk ? 'disabled' : ''}></td>
       <td>${lk ? '' : '<button class="act warn" type="button" data-act="delMember">✕</button>'}</td></tr>`;
-  }).join('') || '<tr><td colspan="11" class="muted">لا يوجد أعضاء. أضف عضواً، أو استورد من Excel.</td></tr>';
+  }).join('') || '<tr><td colspan="12" class="muted">لا يوجد أعضاء. أضف عضواً، أو استورد من Excel.</td></tr>';
+  updateBulk(shown.map(m => m.id));
 }
+/* the members selected for bulk actions (kept while the list is filtered or redrawn) */
+const SELECTED = new Set();
+function shownIds() { return [...document.querySelectorAll('#memBody tr[data-id]')].map(r => r.dataset.id); }
+function updateBulk(ids) {
+  const n = SELECTED.size;
+  $('memSelN').textContent = n ? `${n} محدد` : '';
+  $('memBulk').style.display = n ? 'flex' : 'none';
+  const cnt = ids.filter(id => SELECTED.has(id)).length, all = $('memAll');
+  all.checked = ids.length > 0 && cnt === ids.length;
+  all.indeterminate = cnt > 0 && cnt < ids.length;
+}
+$('memBody').addEventListener('change', e => {
+  const c = e.target.closest('input.memSel'); if (!c) return;
+  const id = c.closest('tr').dataset.id;
+  if (c.checked) SELECTED.add(id); else SELECTED.delete(id);
+  updateBulk(shownIds());
+});
+$('memAll').addEventListener('change', e => {
+  const on = e.target.checked;
+  document.querySelectorAll('#memBody input.memSel').forEach(c => { c.checked = on; const id = c.closest('tr').dataset.id; if (on) SELECTED.add(id); else SELECTED.delete(id); });
+  updateBulk(shownIds());
+});
+$('btnBulkClear').addEventListener('click', () => { SELECTED.clear(); renderMembersPane(); });
+$('btnBulkExport').addEventListener('click', async () => {
+  const list = membersOfG().filter(m => SELECTED.has(m.id)); if (!list.length) return;
+  const blob = await XLSX.writeXlsx(MEM_HEAD, memRows(list), 'الأعضاء', { textCols: 4, widths: MEM_WIDTHS, fillCols: 4 });
+  excelDownload(`أعضاء محددين - ${gName(DASH.gender)}.xlsx`, blob);
+});
+$('btnBulkDelete').addEventListener('click', async () => {
+  const locked = lockedTeams();
+  const list = membersOfG().filter(m => SELECTED.has(m.id));
+  const free = list.filter(m => !(DASH.rows.teams[m.teamId] && locked[m.teamId]));
+  if (!list.length) return;
+  if (!free.length) return msg('هؤلاء الأعضاء فى فريق مرسل للتسجيل، ولا يمكن حذفهم.', false);
+  if (!confirm(`حذف ${free.length} عضو من الفرق؟`)) return;
+  const b = $('btnBulkDelete'); b.disabled = true;
+  try {
+    await dashSave(free.map(m => ({ t: 'members', id: m.id, del: true })));
+    free.forEach(m => SELECTED.delete(m.id));
+    msg(`تم حذف ${free.length} عضو.` + (free.length < list.length ? ` (${list.length - free.length} فى فريق مرسل لم يُحذفوا)` : ''), true);
+  } catch (err) { msg(dashErr(err), false); }
+  finally { b.disabled = false; }
+});
 /* a change in a member row saves that field at once; the national ID and name are checked first */
 $('memBody').addEventListener('change', async e => {
   const el = e.target, row = el.closest('tr[data-id]'); if (!row || !el.dataset.k) return;
@@ -612,11 +663,14 @@ $('btnMemTemplate').addEventListener('click', async () => {
     { textCols: 4, widths: [34, 18, 44, 16], fillCols: 4 });
   excelDownload(`قالب الأعضاء - ${gName(DASH.gender)}.xlsx`, blob);
 });
-$('btnExportMembers').addEventListener('click', async () => {
-  const rows = membersOfG().map(m => { const t = DASH.rows.teams[m.teamId], info = nidInfo(m.nid);
+/* the rows of the members list for export */
+function memRows(list) {
+  return list.map(m => { const t = DASH.rows.teams[m.teamId], info = nidInfo(m.nid);
     return [String(m.name || ''), digitsOnly(m.nid), String(m.address || ''), digitsOnly(m.mobile), teamLabelOf(t),
       info ? info.birth : '', info ? ageOf(info) : '', t ? t.stage : '']; });
-  const blob = await XLSX.writeXlsx(MEM_HEAD, rows, 'الأعضاء', { textCols: 4, widths: MEM_WIDTHS, fillCols: 4 });
+}
+$('btnExportMembers').addEventListener('click', async () => {
+  const blob = await XLSX.writeXlsx(MEM_HEAD, memRows(membersOfG()), 'الأعضاء', { textCols: 4, widths: MEM_WIDTHS, fillCols: 4 });
   excelDownload(`أعضاء - ${gName(DASH.gender)}.xlsx`, blob);
 });
 
