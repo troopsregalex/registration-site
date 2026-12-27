@@ -54,6 +54,7 @@
       <button data-tab="queue" class="on">الطابور</button>
       <button data-tab="requests">الطلبات</button>
       <button data-tab="troops">الفرق</button>
+      <button data-tab="churches">الكنائس</button>
       <button id="logout">خروج</button>
     </nav>
   </header>
@@ -85,6 +86,18 @@
           <button class="act quiet" type="button" id="cCancel">إلغاء</button>
         </form>
       </div>
+    </section>
+
+    <section id="tab-churches" class="card hidden">
+      <h2 style="margin-top:0">الكنائس</h2>
+      <p class="muted">كل كنيسة وفرقها وطلباتها المفتوحة. يمكن إضافة كنيسة جديدة تظهر فوراً فى نموذج الطلب.</p>
+      <div id="churches"></div>
+      <h3>إضافة كنيسة</h3>
+      <form id="churchForm" class="row">
+        <label>القطاع <select id="chSection" required></select></label>
+        <label>اسم الكنيسة <input id="chName" required maxlength="200" style="min-width:320px"></label>
+        <button class="act" type="submit">إضافة</button>
+      </form>
     </section>
 
     <section id="tab-troops" class="card hidden">
@@ -160,11 +173,12 @@ async function start() {
 document.querySelectorAll('nav button[data-tab]').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
 function show(tab) {
   document.querySelectorAll('nav button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  ['queue', 'requests', 'troops'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== tab));
+  ['queue', 'requests', 'troops', 'churches'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== tab));
   msg('', true);
   if (tab === 'queue') loadQueue();
   if (tab === 'requests') loadRequests();
   if (tab === 'troops') loadTroops();
+  if (tab === 'churches') loadChurches();
 }
 
 /* ---- queue ---- */
@@ -247,6 +261,31 @@ $('createForm').addEventListener('submit', async e => {
     await api('requestSet', { id: q.id, status: 'created', workspaceId: made.workspaceId });
     msg('تم إنشاء الفريق.', true); $('createBox').classList.add('hidden'); loadRequests();
   } catch (err) { msg(explain(err), false); }
+});
+
+/* ---- churches ---- */
+async function loadChurches() {
+  try {
+    const m = await api('churchesAdmin');
+    $('chSection').innerHTML = m.sections.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
+    const bySection = {};
+    m.churches.forEach(c => { (bySection[c.section] = bySection[c.section] || []).push(c); });
+    const troopList = ts => ts.length ? ts.map(t => `${esc(t.name)}${t.status === 'active' ? '' : ' <span class="badge">موقوف</span>'}`).join('<br>') : '<span class="muted">لا توجد فرق</span>';
+    $('churches').innerHTML = Object.keys(bySection).map(sec => `<h3>${esc(sec)}</h3><table><thead><tr><th>الكنيسة</th><th>الفرق</th><th>طلبات مفتوحة</th></tr></thead><tbody>` +
+      bySection[sec].map(c => `<tr><td>${esc(c.church)}</td><td>${troopList(c.troops)}</td>
+        <td>${c.openRequests || '<span class="muted">0</span>'}</td></tr>`).join('') + '</tbody></table>').join('') +
+      (m.unlisted.length ? `<h3>فرق بكنيسة غير موجودة فى القائمة</h3>${troopList(m.unlisted)}` : '');
+  } catch (e) { $('churches').innerHTML = `<p class="muted">${esc(explain(e))}</p>`; }
+}
+$('churchForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  try {
+    await api('churchAdd', { section: $('chSection').value, church: $('chName').value.trim() });
+    $('chName').value = ''; msg('تمت إضافة الكنيسة.', true); loadChurches();
+  } catch (err) {
+    const m = String(err.message || '');
+    msg(m.startsWith('DUPLICATE') ? 'هذه الكنيسة موجودة بالفعل.' : m.startsWith('CHURCH_SHEET_READ_ONLY') ? 'لا يمكن الكتابة فى قائمة الكنائس: أعطِ حساب النظام صلاحية التعديل على الجدول.' : explain(err), false);
+  }
 });
 
 /* ---- troops ---- */

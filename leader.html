@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تسجيل قائد</title>
+<style>
+  body { font-family: system-ui, "Segoe UI", Tahoma, sans-serif; background: #f5f6f8; color: #1d2433; margin: 0; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.5rem; margin: 0 0 6px; }
+  p.lead { margin: 0 0 20px; color: #4a5366; line-height: 1.7; }
+  form { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  label { display: block; font-weight: 600; margin: 14px 0 6px; }
+  .hint { font-weight: 400; color: #6b7385; font-size: .9rem; }
+  input, select { width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 1rem; border: 1px solid #c9ced9; border-radius: 8px; background: #fff; }
+  button { margin-top: 20px; width: 100%; padding: 12px; font-size: 1.05rem; font-weight: 700; color: #fff; background: #1f5c99; border: 0; border-radius: 8px; cursor: pointer; }
+  button:disabled { background: #8aa6c4; cursor: default; }
+  .msg { margin-top: 16px; padding: 12px 14px; border-radius: 8px; line-height: 1.6; display: none; }
+  .msg.ok { background: #e7f5ea; color: #145a24; display: block; }
+  .msg.err { background: #fbe9e9; color: #8a1c1c; display: block; }
+</style>
+</head>
+<body>
+<main>
+  <h1>تسجيل قائد</h1>
+  <p class="lead">اختر الفريق الذي تنضم إليه وأدخل بياناتك. يراجع مسؤول الفريق الطلب ثم تُضاف بياناتك إلى الفريق.</p>
+
+  <form id="leaderForm" novalidate>
+    <label for="troop">الفريق</label>
+    <select id="troop" required><option value="">جاري تحميل الفرق...</option></select>
+
+    <label for="nameAr">الاسم بالعربية</label>
+    <input id="nameAr" maxlength="120" required autocomplete="name">
+
+    <label for="nameEn">الاسم بالإنجليزية <span class="hint">(اختياري)</span></label>
+    <input id="nameEn" maxlength="120" dir="ltr" autocomplete="off">
+
+    <label for="nid">الرقم القومى</label>
+    <input id="nid" inputmode="numeric" maxlength="14" required autocomplete="off">
+
+    <label for="mobile">الموبايل</label>
+    <input id="mobile" type="tel" inputmode="tel" required autocomplete="tel">
+
+    <label for="address">العنوان</label>
+    <input id="address" maxlength="300" autocomplete="street-address">
+
+    <label for="emailPersonal">البريد الإلكترونى <span class="hint">(اختياري)</span></label>
+    <input id="emailPersonal" type="email" maxlength="120" dir="ltr" autocomplete="email">
+
+    <label for="qualification">آخر مؤهل <span class="hint">(اختياري)</span></label>
+    <input id="qualification" maxlength="160">
+
+    <button type="submit" id="send">إرسال الطلب</button>
+    <div id="msg" class="msg" role="status"></div>
+  </form>
+</main>
+
+<script>
+/* The live platform web app (leader form and troop list). */
+const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
+const $ = id => document.getElementById(id);
+
+function errorText(message) {
+  const code = String(message || '').split(':')[0];
+  const table = {
+    REQUIRED: 'أكمل كل الحقول المطلوبة.', BAD_NID: 'الرقم القومى غير صحيح (١٤ رقماً).',
+    BAD_PHONE: 'رقم الموبايل غير صحيح.', BAD_TROOP: 'الفريق المختار غير متاح.',
+    ALREADY_PENDING: 'يوجد طلب سابق بنفس الرقم القومى ينتظر المراجعة.', TOO_MANY: 'تم إرسال طلبات كثيرة. حاول بعد قليل.',
+    TOO_LONG: 'نص أحد الحقول طويل جداً.'
+  };
+  return table[code] || 'حدث خطأ. حاول مرة أخرى.';
+}
+async function call(action, data) {
+  const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, data: data || {} }) });
+  const out = await res.json();
+  if (out.error) throw new Error(out.error);
+  return out.value;
+}
+function show(text, ok) { const m = $('msg'); m.textContent = text; m.className = 'msg ' + (ok ? 'ok' : 'err'); }
+
+async function loadTroops() {
+  try {
+    const { troops } = await call('troopList');
+    $('troop').innerHTML = '<option value="">اختر الفريق</option>' + troops.map(t =>
+      `<option value="${t.id}">${t.name.replace(/[<>&"]/g, '')}${t.church ? ' — ' + t.church.replace(/[<>&"]/g, '') : ''}</option>`).join('');
+    if (!troops.length) $('troop').innerHTML = '<option value="">لا توجد فرق متاحة الآن</option>';
+  } catch (e) { $('troop').innerHTML = '<option value="">تعذر تحميل الفرق</option>'; show('تعذر تحميل قائمة الفرق. حاول لاحقاً.', false); }
+}
+
+$('leaderForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const data = {
+    workspaceId: $('troop').value, nameAr: $('nameAr').value.trim(), nameEn: $('nameEn').value.trim(),
+    nid: $('nid').value.trim(), mobile: $('mobile').value.trim(), address: $('address').value.trim(),
+    emailPersonal: $('emailPersonal').value.trim(), qualification: $('qualification').value.trim()
+  };
+  if (!data.workspaceId || !data.nameAr || !data.nid || !data.mobile) { show(errorText('REQUIRED'), false); return; }
+  const btn = $('send'); btn.disabled = true;
+  try {
+    await call('leaderRequestSubmit', data);
+    $('leaderForm').reset(); loadTroops();
+    show('تم إرسال الطلب. ينتظر موافقة مسؤول الفريق.', true);
+  } catch (err) { show(errorText(err.message), false); }
+  finally { btn.disabled = false; }
+});
+loadTroops();
+</script>
+</body>
+</html>

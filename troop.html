@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الفريق</title>
+<style>
+  body { font-family: system-ui, "Segoe UI", Tahoma, sans-serif; background: #f5f6f8; color: #1d2433; margin: 0; }
+  header { background: #1f5c99; color: #fff; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  header h1 { font-size: 1.2rem; margin: 0; }
+  main { max-width: 1000px; margin: 0 auto; padding: 16px; }
+  section.card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  th, td { text-align: right; padding: 8px 6px; border-bottom: 1px solid #e5e8ef; vertical-align: top; }
+  th { color: #4a5366; font-weight: 600; }
+  button.act { margin: 2px; padding: 6px 10px; border: 0; border-radius: 6px; background: #1f5c99; color: #fff; cursor: pointer; font-size: .9rem; }
+  button.act.warn { background: #a33a3a; }
+  button.act.quiet { background: #e6eaf1; color: #1d2433; }
+  input { padding: 10px 12px; font-size: 1rem; border: 1px solid #c9ced9; border-radius: 8px; box-sizing: border-box; width: 100%; }
+  .muted { color: #6b7385; font-size: .9rem; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #e6eaf1; font-size: .85rem; }
+  .msg { padding: 10px 12px; border-radius: 8px; margin: 10px 0; display: none; }
+  .msg.ok { background: #e7f5ea; color: #145a24; display: block; }
+  .msg.err { background: #fbe9e9; color: #8a1c1c; display: block; }
+  #login { max-width: 360px; margin: 60px auto; }
+  #login button { width: 100%; padding: 10px; font-weight: 700; background: #1f5c99; color: #fff; border: 0; border-radius: 8px; cursor: pointer; margin-top: 12px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="login" class="card">
+  <h1 style="font-size:1.3rem;margin-top:0">دخول الفريق</h1>
+  <form id="loginForm">
+    <label for="lu">اسم المستخدم</label>
+    <input id="lu" autocomplete="username" required>
+    <label for="lp" style="display:block;margin-top:12px">الرقم السرى</label>
+    <input id="lp" type="password" inputmode="numeric" autocomplete="current-password" required>
+    <button type="submit">دخول</button>
+  </form>
+  <div id="loginMsg" class="msg err"></div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1 id="troopName">الفريق</h1>
+    <button id="logout" class="act quiet">خروج</button>
+  </header>
+  <main>
+    <div id="msg" class="msg" role="status"></div>
+
+    <section class="card">
+      <h2 style="margin-top:0">طلبات القادة <span id="pendingCount" class="muted"></span></h2>
+      <p class="muted">القادة الذين طلبوا الانضمام إلى الفريق. الموافقة تضيف القائد إلى قادة الفريق.</p>
+      <div id="requests"></div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin-top:0">قادة الفريق <span id="leaderCount" class="muted"></span></h2>
+      <div id="leaders"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* The live platform web app (troop API). */
+const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let token = sessionStorage.getItem('troopToken') || '';
+
+function msg(text, ok, where) { const m = $(where || 'msg'); m.textContent = text; m.className = 'msg ' + (ok ? 'ok' : 'err'); if (!text) m.className = 'msg'; }
+function explain(e) {
+  const m = String(e && e.message || e), code = m.split(':')[0];
+  const table = { NO_SESSION: 'انتهت الجلسة. سجل الدخول مرة أخرى.', BAD_LOGIN: 'اسم المستخدم أو الرقم السرى غير صحيح.',
+    BAD_STATE: 'تمت مراجعة هذا الطلب من قبل.', NOT_ALLOWED: 'غير مسموح.', NOT_FOUND: 'الطلب غير موجود.' };
+  if (code.startsWith('LOCKED')) return 'الحساب مقفل بسبب محاولات خاطئة. حاول بعد ' + (m.split(':')[1] || '15') + ' دقيقة.';
+  return table[code] || 'حدث خطأ. حاول مرة أخرى.';
+}
+async function api(action, data) {
+  const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, data: data || {}, token }) });
+  const out = await res.json();
+  if (out.error) throw new Error(out.error);
+  return out.value;
+}
+
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  try {
+    const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'pinLogin', data: { username: $('lu').value.trim(), pin: $('lp').value } }) });
+    const out = await res.json(); if (out.error) throw new Error(out.error);
+    token = out.value.token; sessionStorage.setItem('troopToken', token);
+    await start();
+  } catch (err) { msg(explain(err), false, 'loginMsg'); }
+});
+$('logout').addEventListener('click', () => { sessionStorage.removeItem('troopToken'); token = ''; location.reload(); });
+
+async function start() {
+  const r = await api('load');
+  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  $('troopName').textContent = r.me.workspace || 'الفريق';
+  render(r.rows);
+}
+
+/* the rows of the troop's database: leaders and their requests */
+function render(rows) {
+  const reqs = rows.filter(r => r.t === 'leaderRequests').sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+  const pending = reqs.filter(r => r.status === 'pending');
+  $('pendingCount').textContent = pending.length ? `— ${pending.length} في الانتظار` : '';
+  $('requests').innerHTML = reqs.length ? `<table><thead><tr><th>الاسم</th><th>الرقم القومى</th><th>الموبايل</th><th>العنوان</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>` +
+    reqs.map(q => {
+      const act = q.status === 'pending' ? `<button class="act" data-d="approve" data-id="${esc(q.id)}">موافقة</button><button class="act warn" data-d="reject" data-id="${esc(q.id)}">رفض</button>` : '';
+      const st = { pending: 'في الانتظار', approved: 'موافق عليه', rejected: 'مرفوض' }[q.status] || q.status;
+      return `<tr><td>${esc(q.nameAr)}${q.nameEn ? '<br><span class="muted" dir="ltr">' + esc(q.nameEn) + '</span>' : ''}</td><td dir="ltr">${esc(q.nid)}</td>
+        <td dir="ltr">${esc(q.mobile)}</td><td>${esc(q.address)}</td><td>${esc(st)}${q.note ? '<br><span class="muted">' + esc(q.note) + '</span>' : ''}</td><td>${act}</td></tr>`;
+    }).join('') + '</tbody></table>' : '<p class="muted">لا توجد طلبات.</p>';
+
+  const leaders = rows.filter(r => r.t === 'leaders');
+  $('leaderCount').textContent = `(${leaders.length})`;
+  $('leaders').innerHTML = leaders.length ? `<table><thead><tr><th>الاسم</th><th>الرقم القومى</th><th>الموبايل</th></tr></thead><tbody>` +
+    leaders.map(l => `<tr><td>${esc(l.nameAr)}</td><td dir="ltr">${esc(l.nid)}</td><td dir="ltr">${esc(l.mobile)}</td></tr>`).join('') + '</tbody></table>'
+    : '<p class="muted">لا يوجد قادة بعد.</p>';
+}
+
+$('requests').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-d]'); if (!b) return;
+  let note = '';
+  if (b.dataset.d === 'reject') { note = prompt('سبب الرفض (يظهر للقائد):') || ''; if (!note.trim()) return; }
+  try {
+    await api('leaderRequestReview', { id: b.dataset.id, decision: b.dataset.d, note });
+    msg('تم.', true); const r = await api('load'); render(r.rows);
+  } catch (err) { msg(explain(err), false); }
+});
+
+if (token) start().catch(() => { sessionStorage.removeItem('troopToken'); token = ''; });
+</script>
+</body>
+</html>

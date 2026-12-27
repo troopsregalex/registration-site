@@ -60,6 +60,7 @@
       <label class="check"><input type="checkbox" value="Y"> فتيان</label>
       <label class="check"><input type="checkbox" value="A"> جوية</label>
     </fieldset>
+    <p id="notReady" class="hint" style="display:none;margin:8px 0 0"></p>
 
     <button type="submit" id="send">إرسال الطلب</button>
     <div id="msg" class="msg" role="status"></div>
@@ -126,8 +127,16 @@ function show(text, ok) {
 
 /* the associations: one, or two only when مرشدات is one of them */
 function associationsOk(codes) { return codes.length <= 1 || (codes.length === 2 && codes.includes('F')); }
+const NOT_READY = { Y: 'فتيان', A: 'جوية' };
+function noteNotReady() {
+  const late = [...document.querySelectorAll('#assocs input:checked')].map(x => x.value).filter(c => NOT_READY[c]);
+  const p = $('notReady');
+  p.style.display = late.length ? 'block' : 'none';
+  p.textContent = late.length ? 'نماذج ' + late.map(c => NOT_READY[c]).join(' و') + ' لم تكتمل بعد. يمكنك إرسال البيانات الآن، وستُفعّل النماذج لاحقاً.' : '';
+}
 document.querySelectorAll('#assocs input[type=checkbox]').forEach(cb => cb.addEventListener('change', () => {
   const picked = [...document.querySelectorAll('#assocs input:checked')].map(x => x.value);
+  noteNotReady();
   if (!associationsOk(picked)) {
     cb.checked = false;
     show('تختار جمعية واحدة، أو جمعيتين فقط إذا كانت إحداهما مرشدات.', false);
