@@ -68,7 +68,7 @@
     <div id="msg" class="msg" role="status"></div>
 
     <section id="tab-queue" class="card">
-      <h2 style="margin-top:0">الطابور <span id="deadline" class="muted"></span></h2>
+      <h2 style="margin-top:0">الطابور <span id="deadline" class="muted"></span> <button id="queueRefresh" type="button" style="font-size:.9rem;margin-inline-start:8px">تحديث</button></h2>
       <p class="muted">الدفعات التي تنتظر خطوة من الإدارة. الطباعة تسجل وقت الطباعة فقط.</p>
       <div id="queue"></div>
       <div id="review" class="card hidden" style="margin-top:12px"></div>
@@ -340,6 +340,7 @@ $('review').addEventListener('click', async e => {
     } catch (err) { msg(explain(err), false); }
   }
 });
+$('queueRefresh').addEventListener('click', () => loadQueue());
 $('queue').addEventListener('click', async e => {
   const d = e.target.closest('button[data-act]');
   if (d) {
