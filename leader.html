@@ -102,7 +102,7 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
       <legend>الوظيفة</legend>
       <div class="grid">
         <div><label for="job">الوظيفة الحالية</label><input id="job" maxlength="120"></div>
-        <div><label for="jobSector">القطاع التابع له الوظيفة</label><input id="jobSector" maxlength="120"></div>
+        <div><label for="jobSector">القطاع التابع له الوظيفة</label><select id="jobSector"></select></div>
       </div>
     </fieldset>
 
@@ -112,7 +112,7 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
         <div><label for="qualification">آخر مؤهل علمى</label><input id="qualification" maxlength="160"></div>
         <div><label for="qualDate">تاريخ المؤهل العلمى</label><input id="qualDate" type="date"></div>
         <div class="full"><label for="gradFrom">جهة التخرج</label><input id="gradFrom" maxlength="160"></div>
-        <div><label for="scoutQual">آخر إجازة تأهيل كشفى</label><input id="scoutQual" maxlength="160"></div>
+        <div><label for="scoutQual">آخر إجازة تأهيل كشفى</label><select id="scoutQual"></select></div>
         <div><label for="scoutQualDate">تاريخ الإجازة</label><input id="scoutQualDate" type="date"></div>
         <div class="full"><label for="scoutQualCert">صورة شهادة الإجازة <span class="hint">(اختياري، JPG أو PNG أو PDF)</span></label>
           <div class="row" style="justify-content:flex-start"><button type="button" class="b p" data-cam="cert">📷 تصوير الشهادة</button><span id="certState" class="muted"></span></div>
@@ -307,12 +307,23 @@ document.addEventListener('click', async e => {
 });
 
 /* the two rows of studies and camps */
+/* dropdown lists as in the Word form (same texts, so the form can write them as they are) */
+const FORM_LISTS = {
+  sector: ['قطاع حكومى', 'قطاع خاص', 'قطاع عام', 'قطاع أعمال', 'لا يوجد', 'بالمعاش'],
+  scoutQual: ['لا يوجد', 'تحت التأهيل', 'الأولية', 'مساعد قائد وحده كشفية', 'قائد وحده كشفية (الخشبية)', 'مساعد قائد تدريب كشفي (الأهلية)', 'قائد تدريب كشفي (الدولية)'],
+  study: ['لا يوجد', 'الأولية', 'دراسة مساعد قائد وحده كشفية', 'دراسة قائد وحده كشفية (الخشبية)', 'دراسة مساعد قائد التدريب كشفى (الأهلية)', 'دراسة قائد تدريب كشفى (الدولية)']
+};
+const optHtml = list => '<option value="">— اختر —</option>' + list.map(x => `<option>${esc(x)}</option>`).join('');
+$('jobSector').innerHTML = optHtml(FORM_LISTS.sector);
+$('scoutQual').innerHTML = optHtml(FORM_LISTS.scoutQual);
 function rowsHtml(prefix, labels, count) {
   return Array.from({ length: count }, (_, i) => `<div class="row3">` +
-    labels.map((l, j) => `<input id="${prefix}${i}_${j}" placeholder="${esc(l.p)}" ${l.t ? 'type="date"' : ''} maxlength="160" aria-label="${esc(l.p)}">`).join('') +
+    labels.map((l, j) => l.opts
+      ? `<select id="${prefix}${i}_${j}" aria-label="${esc(l.p)}">${optHtml(l.opts)}</select>`
+      : `<input id="${prefix}${i}_${j}" placeholder="${esc(l.p)}" ${l.t ? 'type="date"' : ''} maxlength="160" aria-label="${esc(l.p)}">`).join('') +
     `</div>`).join('');
 }
-$('studies').innerHTML = rowsHtml('st', [{ p: 'الدورة' }, { p: 'التاريخ', t: 'date' }, { p: 'الجهة / المكان' }], 2);
+$('studies').innerHTML = rowsHtml('st', [{ p: 'الدورة', opts: FORM_LISTS.study }, { p: 'التاريخ', t: 'date' }, { p: 'الجهة / المكان' }], 2);
 $('camps').innerHTML = rowsHtml('cm', [{ p: 'اسم المعسكر' }, { p: 'التاريخ', t: 'date' }, { p: 'المكان' }], 2);
 function collectRows(prefix, keys) {
   const out = [];
