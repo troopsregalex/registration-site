@@ -448,6 +448,7 @@ function teamSettings() {
   return (typeof v === 'string' ? (v ? JSON.parse(v) : {}) : (v || {}));
 }
 $('btnTeamSet').addEventListener('click', () => {
+  if (Object.keys(lockedTeams()).length) { msg('الإعدادات مقفلة لأن الفرق مرسلة للتسجيل.', false); return; }
   const v = teamSettings();
   $('sName').value = v.teamName || ''; $('sSector').value = v.sector || '';
   $('sBody').value = v.body || ''; $('sHq').value = v.hq || '';
@@ -457,6 +458,7 @@ $('sCancel').addEventListener('click', () => $('teamSetBox').classList.add('hidd
 $('teamSetForm').addEventListener('submit', async e => {
   e.preventDefault();
   const value = { teamName: $('sName').value.trim(), sector: $('sSector').value.trim(), body: $('sBody').value.trim(), hq: $('sHq').value.trim() };
+  if (Object.keys(lockedTeams()).length) { msg('الإعدادات مقفلة لأن الفرق مرسلة للتسجيل.', false); return; }
   try { await dashSave([{ t: 'settings', id: 'teamForm', set: { value: JSON.stringify(value) } }]); $('teamSetBox').classList.add('hidden'); msg('تم حفظ إعدادات الفريق.', true); }
   catch (err) { msg('تعذر الحفظ: ' + err.message); }
 });
