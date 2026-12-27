@@ -299,6 +299,7 @@ $('requests').addEventListener('click', async e => {
   try {
     await api('leaderRequestReview', { id: b.dataset.id, decision: b.dataset.d, note });
     msg('تم.', true); const r = await api('load'); render(r.rows);
+    await dashLoad(); /* the team pickers read the same leaders: refresh them too */
   } catch (err) { msg(explain(err), false); }
 });
 
