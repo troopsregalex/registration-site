@@ -59,6 +59,9 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
 .cam-view video{width:100%;height:100%;object-fit:cover;display:block}
 .cam-frame{position:absolute;inset-inline-start:7%;width:86%;top:50%;translate:0 -50%;aspect-ratio:85.6/54;border:3px solid #fff;border-radius:4%/6%;box-shadow:0 0 0 100vmax rgb(0 0 0 / .5);transition:border-color .2s}
 .cam-frame.ok{border-color:#2ecc71}
+.cam-frame.portrait{aspect-ratio:3/4;width:62%;inset-inline-start:19%}
+.cam-frame.doc{aspect-ratio:210/297;width:70%;inset-inline-start:15%}
+.miss{outline:2px solid #c0392b;outline-offset:3px;border-radius:8px}
   .idbox { border: 1px dashed #d9dde4; border-radius: 10px; padding: 10px; text-align: center; }
   .idbox .pv { aspect-ratio: 85.6/54; border-radius: 8px; background: #fafbfc; display: grid; place-items: center; overflow: hidden; margin-bottom: 8px; border: 1px solid #d9dde4; }
   .idbox .pv img { width: 100%; height: 100%; object-fit: cover; }
@@ -84,7 +87,7 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
           <label class="radio"><input type="radio" name="gender" value="F"> أنثى</label>
         </div>
         <div><label for="nameAr">الاسم بالعربية</label><input id="nameAr" maxlength="120" required autocomplete="name"></div>
-        <div><label for="nameEn">الاسم بالإنجليزية <span class="hint">(اختياري)</span></label><input id="nameEn" maxlength="120" dir="ltr" autocomplete="off"></div>
+        <div><label for="nameEn">الاسم بالإنجليزية <span class="hint">(مطلوب، بالحروف الإنجليزية)</span></label><input id="nameEn" maxlength="120" dir="ltr" autocomplete="off" required></div>
         <div><label for="nid">الرقم القومى</label><input id="nid" inputmode="numeric" maxlength="14" required autocomplete="off"></div>
         <div><label for="idIssueDate">تاريخ إصدار البطاقة</label><input id="idIssueDate" type="date"></div>
         <div><label for="birthPlace">محل الميلاد</label><input id="birthPlace" maxlength="120"></div>
@@ -112,7 +115,8 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
         <div><label for="scoutQual">آخر إجازة تأهيل كشفى</label><input id="scoutQual" maxlength="160"></div>
         <div><label for="scoutQualDate">تاريخ الإجازة</label><input id="scoutQualDate" type="date"></div>
         <div class="full"><label for="scoutQualCert">صورة شهادة الإجازة <span class="hint">(اختياري، JPG أو PNG أو PDF)</span></label>
-          <input id="scoutQualCert" type="file" accept="image/jpeg,image/png,application/pdf"></div>
+          <div class="row" style="justify-content:flex-start"><button type="button" class="b p" data-cam="cert">📷 تصوير الشهادة</button><span id="certState" class="muted"></span></div>
+          <input id="scoutQualCert" type="file" accept="image/jpeg,image/png,application/pdf" data-camfallback="cert"></div>
       </div>
     </fieldset>
 
@@ -131,7 +135,7 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
       <div class="grid">
         <div class="full idbox photo"><span class="muted">صورة شخصية — إلزامى (JPG أو PNG)</span>
           <div class="pvphoto" id="pv-photo"></div>
-          <label class="b">اختيار صورة <input id="photo" type="file" accept="image/jpeg,image/png,image/*" class="vh"></label></div>
+          <div class="row" style="justify-content:center"><button type="button" class="b p" data-cam="photo">📷 تصوير</button><label class="b">اختيار صورة <input id="photo" type="file" accept="image/jpeg,image/png,image/*" data-camfallback="photo" class="vh"></label></div></div>
         <div class="idbox"><span class="muted">صورة البطاقة (وجه) — إلزامى</span>
           <div class="pv" id="pv-idFront"><span class="muted">لا توجد صورة</span></div>
           <div class="row" style="justify-content:center"><button type="button" class="b p" data-cam="idFront">📷 تصوير</button>
@@ -208,6 +212,8 @@ function errorText(message) {
     ALREADY_PENDING: 'يوجد طلب سابق بنفس الرقم القومى ينتظر المراجعة.', TOO_MANY: 'تم إرسال طلبات كثيرة. حاول بعد قليل.',
     TOO_LONG: 'نص أحد الحقول طويل جداً.'
   };
+  if (code === 'REQUIRED' && MISSING[m.split(':')[1]]) return 'ينقص: ' + MISSING[m.split(':')[1]] + '.';
+  if (code === 'BAD_NAME_EN') return 'الاسم بالإنجليزية يجب أن يكون بالحروف الإنجليزية.';
   if (code === 'REQUIRED' && m.includes(':gender')) return 'اختر النوع.';
   if (code === 'REQUIRED' && m.includes(':photo')) return 'الصورة الشخصية مطلوبة.';
   if (code === 'REQUIRED' && m.includes(':idFront')) return 'صورة وجه البطاقة مطلوبة.';
@@ -242,7 +248,28 @@ async function uploadPicked(inputId, field, workspaceId) {
 }
 
 /* the processed images: photo (resized), ID front and back (straightened cards), from the picker or the camera */
-const FILES = { photo: null, idFront: null, idBack: null };
+const FILES = { photo: null, idFront: null, idBack: null, cert: null };
+function certState() { $('certState').textContent = FILES.cert ? 'تم تصوير الشهادة ✔' : ''; }
+const MISSING = { troop: 'الفريق', gender: 'النوع', nameAr: 'الاسم بالعربية', nameEn: 'الاسم بالإنجليزية (بالحروف الإنجليزية)',
+  nid: 'الرقم القومى (١٤ رقماً)', mobile: 'الموبايل', photo: 'الصورة الشخصية', idFront: 'صورة وجه البطاقة', idBack: 'صورة ظهر البطاقة' };
+function missingFields() {
+  const v = id => $(id).value.trim(), out = [];
+  if (!$('troop').value) out.push('troop');
+  if (!document.querySelector('input[name=gender]:checked')) out.push('gender');
+  if (!v('nameAr')) out.push('nameAr');
+  if (!/[A-Za-z]/.test(v('nameEn'))) out.push('nameEn');
+  if (!/^\d{14}$/.test(v('nid'))) out.push('nid');
+  if (!v('mobile')) out.push('mobile');
+  ['photo', 'idFront', 'idBack'].forEach(k => { if (!FILES[k]) out.push(k); });
+  return out;
+}
+function fieldOf(k) { return ({ troop: 'troop', nameAr: 'nameAr', nameEn: 'nameEn', nid: 'nid', mobile: 'mobile' })[k] ? $(({ troop: 'troop', nameAr: 'nameAr', nameEn: 'nameEn', nid: 'nid', mobile: 'mobile' })[k]) : k === 'gender' ? document.querySelector('input[name=gender]') : $('pv-' + k); }
+function flagMissing(miss) {
+  miss.forEach(k => fieldOf(k).classList.add('miss'));
+  fieldOf(miss[0]).scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+document.addEventListener('input', e => e.target.classList.remove('miss'));
+document.addEventListener('change', e => e.target.classList.remove('miss'));
 function showPv(k, blob, cls) { $('pv-' + k).innerHTML = `<img src="${URL.createObjectURL(blob)}" alt="">`; }
 async function uploadBlob(blob, field, workspaceId) {
   if (blob.size > MAX_FILE) throw new Error('TOO_BIG');
@@ -250,6 +277,7 @@ async function uploadBlob(blob, field, workspaceId) {
   return await call('leaderFileUpload', { workspaceId, field, mime: blob.type || 'image/jpeg', b64 });
 }
 document.addEventListener('change', async e => {
+  if (e.target.id === 'scoutQualCert') { FILES.cert = null; certState(); return; }
   const inp = e.target.closest('input[data-card], input#photo');
   if (!inp || !inp.files[0]) return;
   const k = inp.dataset.card || 'photo', file = inp.files[0]; inp.value = '';
@@ -263,15 +291,17 @@ document.addEventListener('change', async e => {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-cam]'); if (!b) return;
   const k = b.dataset.cam, fallback = document.querySelector(`[data-camfallback="${k}"]`);
+  const shape = k === 'photo' ? 'portrait' : k === 'cert' ? 'doc' : 'card';
   if (!navigator.mediaDevices?.getUserMedia) { fallback.click(); return; }
+  $('camTitle').textContent = k === 'photo' ? 'تصوير الصورة الشخصية' : k === 'cert' ? 'تصوير شهادة الإجازة' : 'تصوير البطاقة';
   let got;
-  try { got = await CardKit.cameraShot(); }
+  try { got = await CardKit.cameraShot(shape); }
   catch (err) { if (document.getElementById('dlgCam').open) document.getElementById('dlgCam').close(); fallback.click(); return; }
   if (!got) return;
   try {
-    show('جاري تجهيز البطاقة...', true);
-    const blob = await CardKit.cardFrom(got.bmp, got.hint);
-    if (blob) { FILES[k] = blob; showPv(k, blob); }
+    show('جاري تجهيز الصورة...', true);
+    const blob = shape === 'card' ? await CardKit.cardFrom(got.bmp, got.hint) : await CardKit.cropToBlob(got.bmp, got.hint, k === 'photo' ? 900 : 1600);
+    if (blob) { FILES[k] = blob; if (k === 'cert') certState(); else showPv(k, blob); }
     show('', true);
   } catch (err) { show('تعذرت قراءة الصورة. جرّب صورة أخرى.', false); }
 });
@@ -308,9 +338,11 @@ $('leaderForm').addEventListener('submit', async e => {
   const workspaceId = $('troop').value;
   const gender = (document.querySelector('input[name=gender]:checked') || {}).value || '';
   const nameAr = $('nameAr').value.trim(), nid = $('nid').value.trim(), mobile = $('mobile').value.trim();
-  if (!workspaceId || !gender || !nameAr || !nid || !mobile || !FILES.photo || !FILES.idFront || !FILES.idBack) {
-    show(errorText('REQUIRED'), false); return;
-  }
+  document.querySelectorAll('.miss').forEach(x => x.classList.remove('miss'));
+  const miss = missingFields();
+  if (miss.length) { flagMissing(miss); show('ينقص: ' + miss.map(k => MISSING[k]).join('، ') + '.', false); return; }
+  const em = $('emailPersonal').value.trim();
+  if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { $('emailPersonal').classList.add('miss'); show('البريد الإلكترونى غير صحيح.', false); return; }
   const btn = $('send'); btn.disabled = true;
   try {
     show('جاري رفع الملفات...', true);
@@ -318,7 +350,7 @@ $('leaderForm').addEventListener('submit', async e => {
     files.photo = await uploadBlob(FILES.photo, 'photo', workspaceId);
     files.idFront = await uploadBlob(FILES.idFront, 'idFront', workspaceId);
     files.idBack = await uploadBlob(FILES.idBack, 'idBack', workspaceId);
-    files.scoutQualCert = await uploadPicked('scoutQualCert', 'scoutQualCert', workspaceId);
+    files.scoutQualCert = FILES.cert ? await uploadBlob(FILES.cert, 'scoutQualCert', workspaceId) : await uploadPicked('scoutQualCert', 'scoutQualCert', workspaceId);
     const v = id => $(id).value.trim();
     const data = Object.assign({
       workspaceId, gender, nameAr, nameEn: v('nameEn'), nid, idIssueDate: v('idIssueDate'), birthPlace: v('birthPlace'),
@@ -328,7 +360,7 @@ $('leaderForm').addEventListener('submit', async e => {
     }, files);
     if (!files.scoutQualCert) delete data.scoutQualCert;
     await call('leaderRequestSubmit', data);
-    $('leaderForm').reset(); loadTroops();
+    $('leaderForm').reset(); loadTroops(); FILES.cert = null; certState();
     for (const k of ['photo', 'idFront', 'idBack']) { FILES[k] = null; $('pv-' + k).innerHTML = k === 'photo' ? '' : '<span class="muted">لا توجد صورة</span>'; }
     show('تم إرسال الطلب. ينتظر موافقة مسؤول الفريق.', true);
   } catch (err) { show(errorText(err.message), false); }

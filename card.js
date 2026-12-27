@@ -271,13 +271,15 @@ function camGrab(maxSide) {
   const VW = camVideo.videoWidth, VH = camVideo.videoHeight, s = Math.min(1, maxSide / Math.max(VW, VH)), c = document.createElement("canvas");
   c.width = Math.round(VW * s); c.height = Math.round(VH * s); c.getContext("2d").drawImage(camVideo, 0, 0, c.width, c.height); return { c, s };
 }
-async function cameraShot() {
+async function cameraShot(shape = "card") { // shape: card (ID card), portrait (personal photo) or doc (certificate page)
   camStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
   camVideo.srcObject = camStream; camDlg.returnValue = ""; camDlg.showModal();
+  $("#camFrame").className = "cam-frame" + (shape === "card" ? "" : " " + shape);
   await camVideo.play().catch(() => {});
   // while aiming: the frame turns green when a card fills it
   camTimer = setInterval(() => {
     if (!camVideo.videoWidth) return;
+    if (shape !== "card") { $("#camHint").textContent = "ضع الصورة داخل الإطار، بإضاءة جيدة وبدون ظل، ثم اضغط التقاط."; return; }
     const { c, s } = camGrab(360), gd = camGuide(), hint = { x: gd.x * s, y: gd.y * s, w: gd.w * s, h: gd.h * s };
     const d = detectCard(c, hint), ok = !!d && !d.portrait && Math.abs(d.W / hint.w - 1) < 0.25 && Math.hypot(d.cx + c.width / 2 - (hint.x + hint.w / 2), d.cy + c.height / 2 - (hint.y + hint.h / 2)) < hint.w * 0.15;
     $("#camFrame").classList.toggle("ok", ok); $("#camHint").classList.toggle("ok", ok);
@@ -325,5 +327,16 @@ for (const id of ["cropZoom", "cropTilt"]) $("#" + id).addEventListener("input",
 addEventListener("resize", () => { if (dlg.open) drawCrop(); });
 
 
-window.CardKit = { photoFromFile, cardFrom, cameraShot, canvasBlob };
+/* the part of a camera picture inside the frame, as a JPEG (personal photo, certificate) */
+function cropToBlob(bmp, hint, maxSide = 1600) {
+  const ok = hint && [hint.x, hint.y, hint.w, hint.h].every(Number.isFinite) && hint.w > 0 && hint.h > 0;
+  const x = ok ? Math.max(0, Math.round(hint.x)) : 0, y = ok ? Math.max(0, Math.round(hint.y)) : 0;
+  const w = ok ? Math.min(bmp.width - x, Math.round(hint.w)) : bmp.width, h = ok ? Math.min(bmp.height - y, Math.round(hint.h)) : bmp.height;
+  const s = Math.min(1, maxSide / Math.max(w, h)), c = document.createElement("canvas");
+  c.width = Math.round(w * s); c.height = Math.round(h * s);
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(bmp, x, y, w, h, 0, 0, c.width, c.height);
+  return canvasBlob(c);
+}
+window.CardKit = { photoFromFile, cardFrom, cameraShot, canvasBlob, cropToBlob };
 })();
