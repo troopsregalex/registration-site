@@ -873,6 +873,16 @@ function unitsOfLeader(id) {
   const g = DASH.gender;
   return rowsOf('teams').filter(t => (t.gender || 'M') === g && [t.leaderId, t.assistantId, t.assistant2Id].includes(id)).map(teamLabelOf);
 }
+/* the Word form's dropdown lists (same texts as leader.html); an old value that is not in a list is marked */
+const LEADER_LISTS = {
+  sector: ['قطاع حكومى', 'قطاع خاص', 'قطاع عام', 'قطاع أعمال', 'لا يوجد', 'بالمعاش'],
+  scoutQual: ['لا يوجد', 'تحت التأهيل', 'الأولية', 'مساعد قائد وحده كشفية', 'قائد وحده كشفية (الخشبية)', 'مساعد قائد تدريب كشفي (الأهلية)', 'قائد تدريب كشفي (الدولية)'],
+  study: ['لا يوجد', 'الأولية', 'دراسة مساعد قائد وحده كشفية', 'دراسة قائد وحده كشفية (الخشبية)', 'دراسة مساعد قائد التدريب كشفى (الأهلية)', 'دراسة قائد تدريب كشفى (الدولية)']
+};
+function listOpts(list, cur) {
+  const items = cur && !list.includes(cur) ? [cur].concat(list) : list.slice();
+  return '<option value="">— اختر —</option>' + items.map(x => `<option value="${esc(x)}"${x === cur ? ' selected' : ''}>${list.includes(x) ? esc(x) : '⚠ ' + esc(x) + ' (غير مطابق)'}</option>`).join('');
+}
 function renderLeadersPane() {
   const g = DASH.gender, q = String($('leaderSearch').value || '').trim().toLowerCase(), iss = $('leaderIssue').value;
   const all = leadersOf(g);
@@ -895,14 +905,35 @@ function renderLeadersPane() {
       <label>البريد <input data-lk="emailPersonal" class="ltr" value="${esc(l.emailPersonal)}"></label>
       <label>العنوان <input data-lk="address" value="${esc(l.address)}"></label>
       <label>الوظيفة <input data-lk="job" value="${esc(l.job)}"></label>
+      <label>القطاع التابع له الوظيفة <select data-lk="jobSector">${listOpts(LEADER_LISTS.sector, l.jobSector || '')}</select></label>
       <label>آخر مؤهل <input data-lk="qualification" value="${esc(l.qualification)}"></label>
+      <label>آخر إجازة تأهيل كشفى <select data-lk="scoutQual">${listOpts(LEADER_LISTS.scoutQual, l.scoutQual || '')}</select></label>
     </div>
+    <div class="muted">الدورات الكشفية (حتى دورتين)</div>
+    ${[0, 1].map(i => { const st = (l.studies || [])[i] || {}; return `<div class="grid2" data-st-row="${i}">
+      <label>الدورة <select data-st="course" data-i="${i}">${listOpts(LEADER_LISTS.study, st.course || '')}</select></label>
+      <label>التاريخ <input data-st="date" data-i="${i}" type="date" value="${esc(st.date || '')}"></label>
+      <label>الجهة / المكان <input data-st="place" data-i="${i}" value="${esc(st.place || '')}"></label>
+    </div>`; }).join('')}
     <div class="muted">المرفقات: ${l.photo && l.photo.fileId ? 'الصورة ✔' : 'الصورة ✖'} · ${l.idFront && l.idFront.fileId ? 'البطاقة (وجه) ✔' : 'البطاقة (وجه) ✖'} · ${l.idBack && l.idBack.fileId ? 'البطاقة (ظهر) ✔' : 'البطاقة (ظهر) ✖'}</div>`;
 }
 $('leaderList').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (!b) return; selLeader = b.dataset.id; renderLeadersPane(); });
 ['leaderSearch', 'leaderIssue'].forEach(id => $(id).addEventListener('input', renderLeadersPane));
 $('leaderEditor').addEventListener('change', async e => {
-  const el = e.target, k = el.dataset.lk; if (!k || !selLeader) return;
+  const el = e.target;
+  if (el.dataset.st && selLeader) {
+    /* the two courses are saved together as one list */
+    const rows = [0, 1].map(i => ({
+      course: $('leaderEditor').querySelector(`[data-st="course"][data-i="${i}"]`).value,
+      date: $('leaderEditor').querySelector(`[data-st="date"][data-i="${i}"]`).value,
+      place: $('leaderEditor').querySelector(`[data-st="place"][data-i="${i}"]`).value.trim()
+    })).filter(x => x.course || x.date || x.place);
+    const old = (DASH.rows.leaders[selLeader] || {}).studies || [];
+    try { await dashSave([{ t: 'leaders', id: selLeader, set: { studies: rows.map((x, i) => Object.assign({}, old[i] || {}, x)) } }]); msg('تم الحفظ.', true); }
+    catch (err) { msg(dashErr(err), false); renderLeadersPane(); }
+    return;
+  }
+  const k = el.dataset.lk; if (!k || !selLeader) return;
   let v = el.value.trim();
   if (k === 'nameAr' && !v) { msg('الاسم بالعربية مطلوب.', false); renderLeadersPane(); return; }
   if (k === 'nid' && v && !/^[23]\d{13}$/.test(v)) { msg('الرقم القومى 14 رقماً ويبدأ بـ 2 أو 3.', false); renderLeadersPane(); return; }
