@@ -48,6 +48,7 @@
   .leader-editor { border: 1px solid #d9dde4; border-radius: 10px; padding: 12px; }
   .leader-editor label { display: block; font-size: .9rem; color: #4a5366; margin: 8px 0; }
   @media (max-width: 760px) { .leaders-grid { grid-template-columns: 1fr; } }
+  #memTable.hide-details .col-detail { display: none; }
   .team h3 { margin: 0 0 6px; font-size: 1.05rem; }
   .chk { font-size: .9rem; margin: 4px 0; }
   .chk.e { color: #8a1c1c; } .chk.w { color: #7a5200; }
@@ -172,7 +173,7 @@
       </div>
 
         <div class="pane-head">
-          <h3>الأعضاء <span id="memCount" class="muted"></span></h3>
+          <h3>الأعضاء <span id="memCount" class="muted"></span> <button class="act quiet" type="button" id="btnMemDetails" title="إظهار أو إخفاء أعمدة الرقم القومى والعنوان والموبايل">إخفاء الرقم القومى والعنوان والموبايل</button></h3>
           <div class="row">
               <input type="search" id="memSearch" placeholder="بحث بالاسم أو الرقم القومى" aria-label="بحث">
             <select id="memFilter" aria-label="تصفية">
@@ -198,8 +199,8 @@
         <p class="muted">السن والميلاد يُحسبان من الرقم القومى، والسن محسوب فى شهر التسجيل المختار أعلاه. الاستيراد يضيف الجدد، ويحدّث الاسم والعنوان والموبايل للأعضاء الموجودين (بنفس الرقم القومى). الخانة الفارغة فى الملف لا تمحو القيمة المحفوظة.</p>
         <div id="importBox" class="panel hidden"></div>
         <div class="tablewrap">
-          <table>
-            <thead><tr><th><input type="checkbox" id="memAll" aria-label="اختيار الكل"></th><th>#</th><th>الاسم رباعي</th><th>الرقم القومى</th><th>العنوان</th><th>الموبايل</th><th>الميلاد</th><th>السن</th><th>المرحلة</th><th>الفريق</th><th>نشط</th><th></th></tr></thead>
+          <table id="memTable">
+            <thead><tr><th><input type="checkbox" id="memAll" aria-label="اختيار الكل"></th><th>#</th><th>الاسم رباعي</th><th class="col-detail">الرقم القومى</th><th class="col-detail">العنوان</th><th class="col-detail">الموبايل</th><th>الميلاد</th><th>السن</th><th>المرحلة</th><th>الفريق</th><th>نشط</th><th></th></tr></thead>
             <tbody id="memBody"></tbody>
           </table>
         </div>
@@ -414,6 +415,17 @@ function openTeam(t) {
   $('teamBox').classList.remove('hidden'); $('teamBox').scrollIntoView({ behavior: 'smooth' });
 }
 $('btnNewTeam').addEventListener('click', () => openTeam(null));
+/* members table: the national ID, address and mobile columns can be collapsed (remembered on this device) */
+function applyMemDetails() {
+  const hidden = localStorage.getItem('memDetailsHidden') === '1';
+  $('memTable').classList.toggle('hide-details', hidden);
+  $('btnMemDetails').textContent = hidden ? 'إظهار الرقم القومى والعنوان والموبايل' : 'إخفاء الرقم القومى والعنوان والموبايل';
+}
+$('btnMemDetails').addEventListener('click', () => {
+  localStorage.setItem('memDetailsHidden', localStorage.getItem('memDetailsHidden') === '1' ? '0' : '1');
+  applyMemDetails();
+});
+applyMemDetails();
 /* sector options as in the Word form (the template's dropdown, without its placeholder) */
 const SECTORS = ['تربية وتعليم', 'جامعات/معاهد', 'مراكز شباب', 'هيئات انتاجية', 'جمعيات اهلية', 'الأزهر الشريف', 'أندية'];
 $('sSector').innerHTML = '<option value="">— اختر —</option>' + SECTORS.map(x => `<option>${x}</option>`).join('');
@@ -612,9 +624,9 @@ function renderMembersPane() {
       <td><input type="checkbox" class="memSel" aria-label="اختيار" ${SELECTED.has(m.id) ? 'checked' : ''}></td>
       <td class="muted">${i + 1}</td>
       <td><input data-k="name" type="text" value="${esc(m.name)}" aria-label="الاسم" ${lk ? 'disabled' : ''}></td>
-      <td><input data-k="nid" type="text" class="ltr" value="${esc(m.nid)}" inputmode="numeric" maxlength="14" aria-label="الرقم القومى" ${lk ? 'disabled' : ''}></td>
-      <td><input data-k="address" type="text" value="${esc(m.address)}" aria-label="العنوان" ${lk ? 'disabled' : ''}></td>
-      <td><input data-k="mobile" type="text" class="ltr" value="${esc(m.mobile)}" inputmode="tel" aria-label="الموبايل" ${lk ? 'disabled' : ''}></td>
+      <td class="col-detail"><input data-k="nid" type="text" class="ltr" value="${esc(m.nid)}" inputmode="numeric" maxlength="14" aria-label="الرقم القومى" ${lk ? 'disabled' : ''}></td>
+      <td class="col-detail"><input data-k="address" type="text" value="${esc(m.address)}" aria-label="العنوان" ${lk ? 'disabled' : ''}></td>
+      <td class="col-detail"><input data-k="mobile" type="text" class="ltr" value="${esc(m.mobile)}" inputmode="tel" aria-label="الموبايل" ${lk ? 'disabled' : ''}></td>
       <td class="muted" dir="ltr">${info ? info.birth : ''}</td>
       <td>${info ? ageOf(info) : ''}</td>
       <td>${esc(t ? t.stage : '')}</td>
