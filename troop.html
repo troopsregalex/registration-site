@@ -218,7 +218,7 @@
 const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let token = sessionStorage.getItem('troopToken') || '';
+let token = localStorage.getItem('troopToken') || '';
 let LAST_ROWS = null;
 let TROOP_CODE = ''; // the troop's ID (T001 …), set when the troop loads
 
@@ -244,11 +244,11 @@ $('loginForm').addEventListener('submit', async e => {
     const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'pinLogin', data: { username: $('lu').value.trim(), pin: $('lp').value } }) });
     const out = await res.json(); if (out.error) throw new Error(out.error);
-    token = out.value.token; sessionStorage.setItem('troopToken', token);
+    token = out.value.token; localStorage.setItem('troopToken', token);
     await start();
   } catch (err) { msg(explain(err), false, 'loginMsg'); }
 });
-$('logout').addEventListener('click', () => { sessionStorage.removeItem('troopToken'); token = ''; location.reload(); });
+$('logout').addEventListener('click', () => { localStorage.removeItem('troopToken'); token = ''; location.reload(); });
 
 async function start() {
   const r = await api('load');
@@ -302,7 +302,11 @@ $('requests').addEventListener('click', async e => {
   } catch (err) { msg(explain(err), false); }
 });
 
-if (token) start().catch(() => { sessionStorage.removeItem('troopToken'); token = ''; });
+/* stay signed in across refreshes; only a session the server has ended (NO_SESSION) signs the troop out */
+if (token) start().catch(err => {
+  if (/NO_SESSION/.test(String(err && err.message))) { localStorage.removeItem('troopToken'); token = ''; }
+  else msg('تعذر تحميل البيانات: ' + (err && err.message ? err.message : 'خطأ غير معروف') + '. حدّث الصفحة.', false);
+});
 
 /* ---------- team dashboard: units, members and leaders ---------- */
 const ACTIVE_BATCH = ['submitted', 'approved', 'stamped', 'ready', 'picked_up'];
