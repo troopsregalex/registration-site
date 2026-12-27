@@ -177,7 +177,7 @@
       </div>
 
         <div class="pane-head">
-          <h3>الأعضاء <span id="memCount" class="muted"></span> <button class="act quiet" type="button" id="btnMemDetails" title="إظهار أو إخفاء أعمدة الرقم القومى والعنوان والموبايل">إخفاء الرقم القومى والعنوان والموبايل</button></h3>
+          <h3>الأعضاء <span id="memCount" class="muted"></span> <button class="act quiet" type="button" id="btnMemRefresh" title="تحديث بيانات الأعضاء">تحديث</button> <button class="act quiet" type="button" id="btnMemDetails" title="إظهار أو إخفاء أعمدة الرقم القومى والعنوان والموبايل">إخفاء الرقم القومى والعنوان والموبايل</button></h3>
           <div class="row">
               <input type="search" id="memSearch" placeholder="بحث بالاسم أو الرقم القومى" aria-label="بحث">
             <select id="memFilter" aria-label="تصفية">
@@ -464,6 +464,7 @@ function applyMemDetails() {
   $('memTable').classList.toggle('hide-details', hidden);
   $('btnMemDetails').textContent = hidden ? 'إظهار الرقم القومى والعنوان والموبايل' : 'إخفاء الرقم القومى والعنوان والموبايل';
 }
+$('btnMemRefresh').addEventListener('click', async () => { try { await dashLoad(); msg('تم التحديث.', true); } catch (e) { msg(explain(e), false); } });
 $('btnMemDetails').addEventListener('click', () => {
   localStorage.setItem('memDetailsHidden', localStorage.getItem('memDetailsHidden') === '1' ? '0' : '1');
   applyMemDetails();
