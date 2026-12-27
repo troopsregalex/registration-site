@@ -649,22 +649,11 @@ function renderMembersPane() {
       <td><input data-k="active" type="checkbox"${m.active !== false ? ' checked' : ''} aria-label="نشط" ${lk ? 'disabled' : ''}></td>
       <td>${lk ? '' : '<button class="act warn" type="button" data-act="delMember">✕</button>'}</td></tr>`;
   };
-  /* members grouped under their team; each team is closed until it is opened (kept on this device).
-     While a search is typed, every group opens so the matches show. */
-  const groups = new Map();
-  shown.forEach((m, i) => { const k = m.teamId || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push({ m, i }); });
-  const keys = teams.map(t => t.id).filter(id => groups.has(id));
-  groups.forEach((_, k) => { if (!keys.includes(k) && k !== '') keys.push(k); });
-  if (groups.has('')) keys.push('');
-  let html = '';
-  const visible = [];
-  keys.forEach(k => {
-    const items = groups.get(k), t = DASH.rows.teams[k], open = !!q || TEAM_OPEN.has(k);
-    html += `<tr class="teamGroup" data-team="${esc(k)}"><td colspan="12"><button class="act quiet" type="button" data-act="toggleTeam" data-team="${esc(k)}" aria-expanded="${open}">${open ? '▾' : '▸'} ${esc(t ? teamLabelOf(t) : 'بدون فريق')} <span class="muted">(${items.length})</span></button></td></tr>`;
-    if (open) items.forEach(x => { html += rowOf(x.m, x.i); visible.push(x.m.id); });
-  });
-  $('memBody').innerHTML = html || '<tr><td colspan="12" class="muted">لا يوجد أعضاء. أضف عضواً، أو استورد من Excel.</td></tr>';
-  updateBulk(visible);
+  /* one flat list of members, no team groups */
+  $('memBody').innerHTML = shown.length
+    ? shown.map((m, i) => rowOf(m, i)).join('')
+    : '<tr><td colspan="12" class="muted">لا يوجد أعضاء. أضف عضواً، أو استورد من Excel.</td></tr>';
+  updateBulk(shown.map(m => m.id));
 }
 /* the members selected for bulk actions (kept while the list is filtered or redrawn) */
 const SELECTED = new Set();
