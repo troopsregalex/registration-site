@@ -27,6 +27,43 @@
   input[type=radio] { width: auto; padding: 0; margin: 0; }
   .row3 { display: grid; grid-template-columns: 2fr 1fr 2fr; gap: 8px; margin-top: 8px; }
   @media (max-width: 560px) { .grid, .row3 { grid-template-columns: 1fr; } }
+:root{--bg:#f5f6f8;--card:#fff;--ink:#1d2330;--muted:#5d6676;--line:#d9dde4;--accent:#0b5cad;--ok:#1d7a3e;--bad:#b42318;--warn:#8a5a00}
+.b{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:.55rem 1rem;min-height:44px;cursor:pointer}
+.b.p{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.b:disabled{opacity:.55;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+.muted{color:var(--muted);font-size:.9rem}
+.idbox .pv{aspect-ratio:85.6/54;border-radius:8px;background:#fafbfc;display:grid;place-items:center;overflow:hidden;margin-bottom:.5rem;border:1px solid var(--line)}
+.idbox .pv img{width:100%;height:100%;object-fit:cover}
+.photo .pv{aspect-ratio:4/5;max-width:160px;margin-inline:auto}
+.explain{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin:.4rem 0 .6rem}
+.explain figure{margin:0;text-align:center;font-size:.88rem}
+.explain svg{width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
+.explain .good figcaption{color:var(--ok);font-weight:600}.explain .bad figcaption{color:var(--bad);font-weight:600}
+ul.tips{margin:.2rem 0;padding-inline-start:1.2rem;font-size:.92rem}
+dialog:modal{overscroll-behavior:contain;width:min(720px,96vw);max-height:96vh;border:1px solid var(--line);border-radius:12px;padding:1rem}
+dialog::backdrop{background:rgb(0 0 0 / .5);overflow:hidden;overscroll-behavior:contain}
+dialog h1{font-size:1.15rem;margin:0 0 .4rem}
+.cropbox{display:block;width:100%;padding:0;border:0;background:#222;border-radius:8px;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+.cropbox.dragging{cursor:grabbing}
+.cropbox:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.cropbox canvas{display:block;width:100%;height:auto}
+.controls{display:grid;grid-template-columns:auto 1fr;gap:.3rem .8rem;align-items:center;margin:.6rem 0;font-size:.92rem}
+.controls input[type=range]{width:100%;accent-color:var(--accent)}
+.pan{display:inline-grid;grid-template-columns:repeat(3,40px);gap:2px}
+.pan .b{min-height:36px;padding:0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[hidden]{display:none!important}
+#dlgCam{width:min(560px,100vw - 1rem);padding:.8rem}
+.cam-view{position:relative;aspect-ratio:3/4;max-height:68vh;margin-inline:auto;background:#000;border-radius:10px;overflow:hidden}
+.cam-view video{width:100%;height:100%;object-fit:cover;display:block}
+.cam-frame{position:absolute;inset-inline-start:7%;width:86%;top:50%;translate:0 -50%;aspect-ratio:85.6/54;border:3px solid #fff;border-radius:4%/6%;box-shadow:0 0 0 100vmax rgb(0 0 0 / .5);transition:border-color .2s}
+.cam-frame.ok{border-color:#2ecc71}
+  .idbox { border: 1px dashed #d9dde4; border-radius: 10px; padding: 10px; text-align: center; }
+  .idbox .pv { aspect-ratio: 85.6/54; border-radius: 8px; background: #fafbfc; display: grid; place-items: center; overflow: hidden; margin-bottom: 8px; border: 1px solid #d9dde4; }
+  .idbox .pv img { width: 100%; height: 100%; object-fit: cover; }
+  .pvphoto { aspect-ratio: 4/5; max-width: 160px; margin: 0 auto 8px; border-radius: 8px; overflow: hidden; border: 1px solid #d9dde4; background: #fafbfc; }
+  .pvphoto img { width: 100%; height: 100%; object-fit: cover; display: block; }
 </style>
 </head>
 <body>
@@ -92,9 +129,17 @@
     <fieldset>
       <legend>المرفقات</legend>
       <div class="grid">
-        <div class="full"><label for="photo">صورة شخصية (إلزامى، JPG أو PNG)</label><input id="photo" type="file" accept="image/jpeg,image/png" required></div>
-        <div><label for="idFront">صورة البطاقة (وجه) — إلزامى</label><input id="idFront" type="file" accept="image/jpeg,image/png,application/pdf" required></div>
-        <div><label for="idBack">صورة البطاقة (ظهر) — إلزامى</label><input id="idBack" type="file" accept="image/jpeg,image/png,application/pdf" required></div>
+        <div class="full idbox photo"><span class="muted">صورة شخصية — إلزامى (JPG أو PNG)</span>
+          <div class="pvphoto" id="pv-photo"></div>
+          <label class="b">اختيار صورة <input id="photo" type="file" accept="image/jpeg,image/png,image/*" class="vh"></label></div>
+        <div class="idbox"><span class="muted">صورة البطاقة (وجه) — إلزامى</span>
+          <div class="pv" id="pv-idFront"><span class="muted">لا توجد صورة</span></div>
+          <div class="row" style="justify-content:center"><button type="button" class="b p" data-cam="idFront">📷 تصوير</button>
+          <label class="b">اختيار صورة <input type="file" accept="image/jpeg,image/png,image/*" data-card="idFront" data-camfallback="idFront" class="vh"></label></div></div>
+        <div class="idbox"><span class="muted">صورة البطاقة (ظهر) — إلزامى</span>
+          <div class="pv" id="pv-idBack"><span class="muted">لا توجد صورة</span></div>
+          <div class="row" style="justify-content:center"><button type="button" class="b p" data-cam="idBack">📷 تصوير</button>
+          <label class="b">اختيار صورة <input type="file" accept="image/jpeg,image/png,image/*" data-card="idBack" data-camfallback="idBack" class="vh"></label></div></div>
       </div>
       <p class="hint" style="margin:8px 0 0">الحد الأقصى لكل ملف حوالى 2.9 ميجا.</p>
     </fieldset>
@@ -104,6 +149,49 @@
   </form>
 </main>
 
+<dialog id="dlgCam" aria-labelledby="camTitle">
+  <h1 id="camTitle">تصوير البطاقة</h1>
+  <p class="muted" style="margin:0 0 .5rem" id="camHint" aria-live="polite">ضع البطاقة داخل الإطار على سطح داكن، بإضاءة جيدة وبدون انعكاس.</p>
+  <div class="cam-view" id="camView"><video id="camVideo" playsinline muted autoplay></video><div class="cam-frame" id="camFrame"></div></div>
+  <form method="dialog" class="row" style="justify-content:space-between;margin-top:.6rem">
+    <button class="b" value="cancel">إلغاء</button>
+    <button class="b p" value="shot" id="camShot">📸 التقاط</button>
+  </form>
+</dialog>
+<dialog id="dlgShot" aria-labelledby="shotTitle">
+  <h1 id="shotTitle">صورة البطاقة</h1>
+  <p class="muted" style="margin:0 0 .5rem">تم قص البطاقة على حوافها وتعديلها تلقائياً. تأكد أنها كاملة وواضحة.</p>
+  <img id="shotImg" alt="البطاقة بعد القص" style="width:100%;border-radius:8px;border:1px solid var(--line);display:block">
+  <form method="dialog" class="row" style="justify-content:space-between;margin-top:.6rem;flex-wrap:wrap;gap:.5rem">
+    <span class="row" style="gap:.5rem"><button class="b" value="cancel">إلغاء</button><button class="b" type="button" id="shotFlip">قلب ١٨٠°</button><button class="b" value="manual">قص يدوى</button></span>
+    <button class="b p" value="ok" autofocus>استخدام الصورة</button>
+  </form>
+</dialog>
+<dialog id="dlgCrop" aria-labelledby="cropTitle">
+  <h1 id="cropTitle">قص صورة البطاقة</h1>
+  <p class="muted" style="margin:0 0 .5rem" id="cropAuto" aria-live="polite">اجعل حواف البطاقة على حواف الإطار الأبيض تماماً.</p>
+  <button type="button" class="cropbox" id="cropBox" aria-label="منطقة القص. اسحب لتحريك الصورة، أو استخدم الأسهم للتحريك وعلامتى + و − للتكبير والتصغير."><canvas id="cropCanvas"></canvas></button>
+  <div class="vh" aria-live="polite" id="cropLive"></div>
+  <div class="controls">
+    <label for="cropZoom">تكبير</label><input type="range" id="cropZoom" min="0.5" max="5" step="0.01" value="1">
+    <label for="cropTilt">الميل</label><input type="range" id="cropTilt" min="-15" max="15" step="0.5" value="0">
+    <span>تحريك</span>
+    <div class="row" style="gap:1rem">
+      <div class="pan" role="group" aria-label="تحريك الصورة">
+        <span></span><button class="b" type="button" data-pan="0,-1" aria-label="لأعلى">↑</button><span></span>
+        <button class="b" type="button" data-pan="1,0" aria-label="لليمين">→</button><span></span><button class="b" type="button" data-pan="-1,0" aria-label="لليسار">←</button>
+        <span></span><button class="b" type="button" data-pan="0,1" aria-label="لأسفل">↓</button><span></span>
+      </div>
+      <button class="b" type="button" id="cropRotate">تدوير ٩٠°</button>
+      <button class="b" type="button" id="cropAutoBtn">ضبط تلقائى</button>
+    </div>
+  </div>
+  <form method="dialog" class="row" style="justify-content:flex-end">
+    <button class="b" value="cancel">إلغاء</button>
+    <button class="b p" value="ok" autofocus>استخدام الصورة</button>
+  </form>
+</dialog>
+<script src="card.js"></script>
 <script>
 /* The live platform web app (leader form and troop list). */
 const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
@@ -153,6 +241,41 @@ async function uploadPicked(inputId, field, workspaceId) {
   return await call('leaderFileUpload', { workspaceId, field, mime: file.type, b64 });
 }
 
+/* the processed images: photo (resized), ID front and back (straightened cards), from the picker or the camera */
+const FILES = { photo: null, idFront: null, idBack: null };
+function showPv(k, blob, cls) { $('pv-' + k).innerHTML = `<img src="${URL.createObjectURL(blob)}" alt="">`; }
+async function uploadBlob(blob, field, workspaceId) {
+  if (blob.size > MAX_FILE) throw new Error('TOO_BIG');
+  const b64 = await readB64(blob);
+  return await call('leaderFileUpload', { workspaceId, field, mime: blob.type || 'image/jpeg', b64 });
+}
+document.addEventListener('change', async e => {
+  const inp = e.target.closest('input[data-card], input#photo');
+  if (!inp || !inp.files[0]) return;
+  const k = inp.dataset.card || 'photo', file = inp.files[0]; inp.value = '';
+  try {
+    show('جاري تجهيز الصورة...', true);
+    const blob = k === 'photo' ? await CardKit.photoFromFile(file) : await CardKit.cardFrom(file);
+    if (!blob) { show('', true); return; }
+    FILES[k] = blob; showPv(k, blob); show('', true);
+  } catch (err) { show('تعذرت قراءة الصورة. جرّب صورة أخرى.', false); }
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-cam]'); if (!b) return;
+  const k = b.dataset.cam, fallback = document.querySelector(`[data-camfallback="${k}"]`);
+  if (!navigator.mediaDevices?.getUserMedia) { fallback.click(); return; }
+  let got;
+  try { got = await CardKit.cameraShot(); }
+  catch (err) { if (document.getElementById('dlgCam').open) document.getElementById('dlgCam').close(); fallback.click(); return; }
+  if (!got) return;
+  try {
+    show('جاري تجهيز البطاقة...', true);
+    const blob = await CardKit.cardFrom(got.bmp, got.hint);
+    if (blob) { FILES[k] = blob; showPv(k, blob); }
+    show('', true);
+  } catch (err) { show('تعذرت قراءة الصورة. جرّب صورة أخرى.', false); }
+});
+
 /* the two rows of studies and camps */
 function rowsHtml(prefix, labels, count) {
   return Array.from({ length: count }, (_, i) => `<div class="row3">` +
@@ -185,16 +308,16 @@ $('leaderForm').addEventListener('submit', async e => {
   const workspaceId = $('troop').value;
   const gender = (document.querySelector('input[name=gender]:checked') || {}).value || '';
   const nameAr = $('nameAr').value.trim(), nid = $('nid').value.trim(), mobile = $('mobile').value.trim();
-  if (!workspaceId || !gender || !nameAr || !nid || !mobile || !$('photo').files[0] || !$('idFront').files[0] || !$('idBack').files[0]) {
+  if (!workspaceId || !gender || !nameAr || !nid || !mobile || !FILES.photo || !FILES.idFront || !FILES.idBack) {
     show(errorText('REQUIRED'), false); return;
   }
   const btn = $('send'); btn.disabled = true;
   try {
     show('جاري رفع الملفات...', true);
     const files = {};
-    files.photo = await uploadPicked('photo', 'photo', workspaceId);
-    files.idFront = await uploadPicked('idFront', 'idFront', workspaceId);
-    files.idBack = await uploadPicked('idBack', 'idBack', workspaceId);
+    files.photo = await uploadBlob(FILES.photo, 'photo', workspaceId);
+    files.idFront = await uploadBlob(FILES.idFront, 'idFront', workspaceId);
+    files.idBack = await uploadBlob(FILES.idBack, 'idBack', workspaceId);
     files.scoutQualCert = await uploadPicked('scoutQualCert', 'scoutQualCert', workspaceId);
     const v = id => $(id).value.trim();
     const data = Object.assign({
@@ -206,6 +329,7 @@ $('leaderForm').addEventListener('submit', async e => {
     if (!files.scoutQualCert) delete data.scoutQualCert;
     await call('leaderRequestSubmit', data);
     $('leaderForm').reset(); loadTroops();
+    for (const k of ['photo', 'idFront', 'idBack']) { FILES[k] = null; $('pv-' + k).innerHTML = k === 'photo' ? '' : '<span class="muted">لا توجد صورة</span>'; }
     show('تم إرسال الطلب. ينتظر موافقة مسؤول الفريق.', true);
   } catch (err) { show(errorText(err.message), false); }
   finally { btn.disabled = false; }
