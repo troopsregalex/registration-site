@@ -89,12 +89,12 @@
       <span class="muted" id="dashTotals"></span>
       <span class="muted">فتيان وجوية: يمكن إدخال البيانات، والاستمارات غير جاهزة بعد.</span>
     </div>
-    <section class="card view" data-view="requests">
+    <section class="card view hidden" data-view="requests">
       <h2 style="margin-top:0">طلبات القادة <span id="pendingCount" class="muted"></span></h2>
       <p class="muted">القادة الذين طلبوا الانضمام إلى الفريق. الموافقة تضيف القائد إلى قادة الفريق.</p>
       <div id="requests"></div>
     </section>
-      <div class="view" data-view="leaders" id="paneLeaders">
+      <div class="view hidden" data-view="leaders" id="paneLeaders">
         <div class="pane-head">
           <h3>القادة <span id="leaderCount" class="muted"></span></h3>
           <div class="row">
@@ -111,7 +111,7 @@
           <div id="leaderEditor" class="leader-editor"></div>
         </div>
       </div>
-      <div class="view" data-view="units" id="paneUnits">
+      <div class="view hidden" data-view="units" id="paneUnits">
       <div id="sendBar" class="panel"></div>
       <div id="batches"></div>
       <button class="act" type="button" id="btnNewTeam">＋ فريق جديد</button>
@@ -132,7 +132,7 @@
       </div>
       <div id="teams"></div>
       </div>
-      <div class="view" data-view="members" id="paneMembers">
+      <div class="view hidden" data-view="members" id="paneMembers">
       <div id="memberBox" class="panel hidden">
         <h3 style="margin-top:0" id="memberTitle">عضو جديد</h3>
         <form id="memberForm" novalidate>
@@ -223,8 +223,8 @@ async function start() {
   const r = await api('load');
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   $('troopName').textContent = r.me.workspace || 'الفريق';
-  render(r.rows);
   route();
+  render(r.rows);
   dashLoad().catch(e => msg(dashErr(e), false));
 }
 
