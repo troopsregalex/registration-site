@@ -218,7 +218,7 @@ async function loadRequests() {
         let act = '';
         if (q.status === 'new') act = `<button class="act" data-r="approve" data-id="${esc(q.id)}">موافقة</button><button class="act warn" data-r="reject" data-id="${esc(q.id)}">رفض</button>`;
         if (q.status === 'approved') act = `<button class="act" data-r="create" data-id="${esc(q.id)}">إنشاء الفريق</button><button class="act warn" data-r="reject" data-id="${esc(q.id)}">رفض</button>`;
-        return `<tr><td>${esc(q.church)}</td><td>${esc(q.group)}</td><td>${esc(q.priest)}</td>
+        return `<tr><td>${esc(q.church)}${q.churchNew ? ' <span class="badge urgent">كنيسة جديدة: أضفها من تبويب الكنائس</span>' : ''}</td><td>${esc(q.group)}</td><td>${esc(q.priest)}</td>
           <td>${esc(q.leaderName)}<br><span class="muted" dir="ltr">${esc(q.leaderPhone)}</span></td>
           <td>${esc(q.regOfficer)}<br><span class="muted" dir="ltr">${esc(q.regOfficerPhone)}</span></td>
           <td>${(q.associations || []).map(c => esc(AFF[c] || c)).join(' + ')}</td>

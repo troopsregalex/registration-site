@@ -15,7 +15,9 @@
   input, select { width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 1rem; border: 1px solid #c9ced9; border-radius: 8px; background: #fff; }
   fieldset { border: 1px solid #c9ced9; border-radius: 8px; padding: 10px 12px; margin: 14px 0 0; }
   legend { font-weight: 600; padding: 0 4px; }
-  .check { display: flex; align-items: center; gap: 8px; font-weight: 400; margin: 6px 0; }
+  .check { display: flex; align-items: center; justify-content: flex-start; direction: rtl; gap: 8px; font-weight: 400; margin: 6px 0; }
+  #assocs { direction: rtl; text-align: right; }
+  #assocs legend .hint { direction: rtl; unicode-bidi: isolate; }
   button { margin-top: 20px; width: 100%; padding: 12px; font-size: 1.05rem; font-weight: 700; color: #fff; background: #1f5c99; border: 0; border-radius: 8px; cursor: pointer; }
   button:disabled { background: #8aa6c4; cursor: default; }
   .msg { margin-top: 16px; padding: 12px 14px; border-radius: 8px; line-height: 1.6; display: none; }
@@ -34,6 +36,13 @@
 
     <label for="church">الكنيسة</label>
     <select id="church" required disabled><option value="">اختر القطاع أولاً</option></select>
+    <div id="newChurchBox" style="display:none">
+      <label for="newSection">القطاع <span class="hint">(للكنيسة الجديدة)</span></label>
+      <select id="newSection"></select>
+      <label for="newChurch">اسم الكنيسة الجديدة</label>
+      <input id="newChurch" maxlength="200" autocomplete="off">
+      <p class="hint" style="margin:6px 0 0">ستظهر الكنيسة فى القائمة بعد أن يوافق عليها المسؤول.</p>
+    </div>
 
     <label for="group">المجموعة</label>
     <input id="group" maxlength="120" required autocomplete="off">
@@ -54,7 +63,7 @@
     <input id="regOfficerPhone" type="tel" inputmode="tel" required autocomplete="off">
 
     <fieldset id="assocs">
-      <legend>الجمعية <span class="hint">(جمعية واحدة، أو مرشدات مع جمعية أخرى)</span></legend>
+      <legend>الجمعية <span class="hint" dir="rtl">(جمعية واحدة، أو مرشدات مع جمعية أخرى)</span></legend>
       <label class="check"><input type="checkbox" value="M"> بحرية</label>
       <label class="check"><input type="checkbox" value="F"> مرشدات</label>
       <label class="check"><input type="checkbox" value="Y"> فتيان</label>
@@ -77,7 +86,8 @@ const ERRORS = {
   CHURCH_LIMIT: 'وصلت هذه الكنيسة إلى الحد الأقصى (فريقان).',
   TOO_MANY: 'تم إرسال طلبات كثيرة. حاول بعد قليل.',
   NO_CHURCH_LIST: 'قائمة الكنائس غير متاحة الآن. حاول لاحقاً.',
-  BAD_STATE: 'حدث خطأ. حاول مرة أخرى.'
+  BAD_STATE: 'حدث خطأ. حاول مرة أخرى.',
+  CHURCH_LISTED: 'هذه الكنيسة موجودة فى القائمة، اخترها منها.'
 };
 const $ = id => document.getElementById(id);
 const ARABIC_DIGITS = /[٠-٩]/g;
@@ -106,6 +116,8 @@ async function loadOptions() {
     const sec = $('section');
     options.sections.forEach(s => sec.add(new Option(s, s)));
     sec.addEventListener('change', showChurches);
+    $('church').addEventListener('change', onChurchChange);
+    options.sections.forEach(x => $('newSection').add(new Option(x, x)));
   } catch (e) {
     show(errorText(e.message), false);
   }
@@ -116,7 +128,14 @@ function showChurches() {
   church.innerHTML = '';
   church.add(new Option('اختر الكنيسة', ''));
   options.churches.filter(c => c.section === chosen).forEach(c => church.add(new Option(c.church, c.church)));
+  church.add(new Option('كنيسة غير موجودة فى القائمة', '__new'));
   church.disabled = !chosen;
+  $('newChurchBox').style.display = 'none';
+}
+function onChurchChange() {
+  const isNew = $('church').value === '__new';
+  $('newChurchBox').style.display = isNew ? 'block' : 'none';
+  if (isNew) { $('newSection').value = $('section').value; }
 }
 
 function show(text, ok) {
@@ -148,8 +167,11 @@ document.querySelectorAll('#assocs input[type=checkbox]').forEach(cb => cb.addEv
 $('reqForm').addEventListener('submit', async e => {
   e.preventDefault();
   const picked = [...document.querySelectorAll('#assocs input:checked')].map(x => x.value);
+  const isNew = $('church').value === '__new';
   const data = {
-    section: $('section').value, church: $('church').value,
+    section: isNew ? $('newSection').value : $('section').value,
+    church: isNew ? $('newChurch').value.trim() : $('church').value,
+    newChurch: isNew,
     group: $('group').value.trim(), priest: $('priest').value.trim(),
     leaderName: $('leaderName').value.trim(), leaderPhone: $('leaderPhone').value.trim(),
     regOfficer: $('regOfficer').value.trim(), regOfficerPhone: $('regOfficerPhone').value.trim(),
@@ -159,7 +181,7 @@ $('reqForm').addEventListener('submit', async e => {
   const btn = $('send'); btn.disabled = true;
   try {
     await call('requestSubmit', data);
-    $('reqForm').reset(); $('church').innerHTML = ''; $('church').disabled = true;
+    $('reqForm').reset(); $('church').innerHTML = ''; $('church').disabled = true; $('newChurchBox').style.display = 'none';
     show('تم استلام الطلب. سيتواصل معكم المسؤول بعد المراجعة.', true);
   } catch (err) {
     show(errorText(err.message), false);
