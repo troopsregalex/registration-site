@@ -269,7 +269,7 @@ async function loadRequests() {
     $('requests').innerHTML = `<table><thead><tr><th>الكنيسة</th><th>المجموعة</th><th>الكاهن</th><th>القائد</th><th>مسؤول التسجيل</th><th>الجمعية</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>` +
       rows.map(q => {
         let act = '';
-        if (q.status === 'new') act = `<button class="act" data-r="approve" data-id="${esc(q.id)}">موافقة</button><button class="act warn" data-r="reject" data-id="${esc(q.id)}">رفض</button>`;
+        if (q.status === 'new') act = `<button class="act" data-r="approve" data-id="${esc(q.id)}">موافقة</button><button class="act warn" data-r="reject" data-id="${esc(q.id)}">رفض</button><button class="act warn" data-r="delete" data-id="${esc(q.id)}" data-name="${esc(q.group)}">حذف</button>`;
         if (q.status === 'approved') act = `<button class="act" data-r="create" data-id="${esc(q.id)}">إنشاء الفريق</button><button class="act warn" data-r="reject" data-id="${esc(q.id)}">رفض</button>`;
         return `<tr><td>${esc(q.church)}${q.churchNew ? ' <span class="badge urgent">كنيسة جديدة: أضفها من تبويب الكنائس</span>' : ''}</td><td>${esc(q.group)}</td><td>${esc(q.priest)}</td>
           <td>${esc(q.leaderName)}<br><span class="muted" dir="ltr">${esc(q.leaderPhone)}</span></td>
@@ -284,6 +284,12 @@ $('requests').addEventListener('click', async e => {
   const b = e.target.closest('button[data-r]'); if (!b) return;
   const id = b.dataset.id, act = b.dataset.r;
   if (act === 'create') { show('troops'); return openCreate((window.REQS || []).find(x => x.id === id)); }
+  if (act === 'delete') {
+    if (!confirm('حذف طلب «' + (b.dataset.name || '') + '» نهائياً؟ لا يمكن التراجع.')) return;
+    try { await api('requestDelete', { id }); msg('تم حذف الطلب.', true); loadRequests(); }
+    catch (err) { msg(explain(err), false); }
+    return;
+  }
   try {
     await api('requestSet', { id, status: act === 'approve' ? 'approved' : 'rejected' });
     msg('تم.', true); loadRequests();
