@@ -128,7 +128,7 @@
         <form id="teamSetForm" novalidate>
           <div class="grid2">
             <label>اسم الهيئة / الفريق <input id="sName"></label>
-            <label>القطاع التابع له الهيئة <input id="sSector"></label>
+            <label>القطاع التابع له الهيئة <select id="sSector"></select></label>
             <label>اسم الهيئة المشرفة <input id="sBody"></label>
             <label>عنوان مقر الفريق بالتفصيل <input id="sHq"></label>
           </div>
@@ -414,6 +414,9 @@ function openTeam(t) {
   $('teamBox').classList.remove('hidden'); $('teamBox').scrollIntoView({ behavior: 'smooth' });
 }
 $('btnNewTeam').addEventListener('click', () => openTeam(null));
+/* sector options as in the Word form (the template's dropdown, without its placeholder) */
+const SECTORS = ['تربية وتعليم', 'جامعات/معاهد', 'مراكز شباب', 'هيئات انتاجية', 'جمعيات اهلية', 'الأزهر الشريف', 'أندية'];
+$('sSector').innerHTML = '<option value="">— اختر —</option>' + SECTORS.map(x => `<option>${x}</option>`).join('');
 /* team form settings: one settings row (id teamForm) with the team name, sector, sponsoring body and HQ */
 function teamSettings() {
   const row = (DASH.rows.settings || {}).teamForm; const v = row ? row.value : null;
