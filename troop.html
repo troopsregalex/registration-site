@@ -181,7 +181,7 @@
           <button class="act warn" type="button" id="btnBulkDelete">حذف المحددين</button>
           <button class="act quiet" type="button" id="btnBulkClear">إلغاء التحديد</button>
         </div>
-        <p class="muted">السن والميلاد يُحسبان من الرقم القومى، والسن محسوب فى شهر التسجيل المختار أعلاه. الاستيراد يضيف الجدد، ويكمّل الخانات الفارغة للأعضاء الموجودين (بنفس الرقم القومى).</p>
+        <p class="muted">السن والميلاد يُحسبان من الرقم القومى، والسن محسوب فى شهر التسجيل المختار أعلاه. الاستيراد يضيف الجدد، ويحدّث الاسم والعنوان والموبايل للأعضاء الموجودين (بنفس الرقم القومى). الخانة الفارغة فى الملف لا تمحو القيمة المحفوظة.</p>
         <div id="importBox" class="panel hidden"></div>
         <div class="tablewrap">
           <table>
@@ -727,10 +727,11 @@ function planImport(items) {
     const info = nid ? nidInfo(nid) : null, g = info ? (info.male ? 'M' : 'F') : DASH.gender;
     const ex = nid ? existing[nid] : null;
     if (ex) {
+      // matched by national ID: the edited name, address and mobile from the file replace the saved ones (a blank cell keeps them)
       const set = {};
-      if (!ex.name && name) set.name = name;
-      if (!ex.address && addr) set.address = addr;
-      if (!ex.mobile && mob) set.mobile = mob;
+      if (name && name !== String(ex.name || '').trim()) set.name = name;
+      if (addr && addr !== String(ex.address || '').trim()) set.address = addr;
+      if (mob && mob !== digitsOnly(ex.mobile)) set.mobile = mob;
       let why = '';
       if (!DASH.rows.teams[ex.teamId]) { const p = place(g, info); if (p.teamId) set.teamId = p.teamId; why = p.why; }
       if (Object.keys(set).length) ok.push({ id: ex.id, update: true, set, label: name, why: set.teamId ? '' : why });
@@ -754,7 +755,7 @@ function renderImportPreview() {
   const why = Object.entries(reasons).map(([k, v]) => `${esc(k)} (${v})`).join('<br>');
   $('importBox').classList.remove('hidden');
   $('importBox').innerHTML = `<h3 style="margin-top:0">معاينة الاستيراد</h3>
-    <p>${added} عضو جديد، ${upd} عضو موجود يُكمَّل، ${bad.length} صف مرفوض.</p>
+    <p>${added} عضو جديد، ${upd} عضو موجود يُحدَّث (بالرقم القومى)، ${bad.length} صف مرفوض.</p>
     <p>التوزيع على الفرق حسب السن: ${stages}</p>
     ${unplaced ? `<div class="chk w">بدون فريق: ${unplaced}<br>${why}<br>يمكن توزيعهم من جدول الأعضاء بعد الاستيراد.</div>` : ''}
     ${bad.length ? '<div class="chk e">' + bad.slice(0, 20).map(esc).join('<br>') + (bad.length > 20 ? '<br>…' : '') + '</div>' : ''}
