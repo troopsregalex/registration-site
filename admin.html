@@ -104,10 +104,11 @@
       </details>
       <div id="createBox" class="hidden">
         <h3 id="cTitle">إنشاء فريق</h3>
-        <form id="createForm">
+        <form id="createForm" novalidate>
           <input type="hidden" id="cRequest">
           <div class="row"><label>اسم الفريق <input id="cName" required maxlength="80"></label>
-            <label>الكنيسة <select id="cChurch" required></select></label></div>
+            <label>القطاع <select id="cSection"></select></label>
+            <label>الكنيسة <select id="cChurch"></select></label></div>
           <div class="row"><label>نوع الهيئة
             <select id="cSponsorType" required></select></label></div>
           <div class="row"><label class="check"><input type="checkbox" id="cOwnAssoc"> لدينا جمعية أهلية</label></div>
@@ -250,7 +251,7 @@ async function loadRequests() {
 $('requests').addEventListener('click', async e => {
   const b = e.target.closest('button[data-r]'); if (!b) return;
   const id = b.dataset.id, act = b.dataset.r;
-  if (act === 'create') { show('troops'); return openCreate(window.REQS.find(x => x.id === id)); }
+  if (act === 'create') { show('troops'); return openCreate((window.REQS || []).find(x => x.id === id)); }
   try {
     await api('requestSet', { id, status: act === 'approve' ? 'approved' : 'rejected' });
     msg('تم.', true); loadRequests();
@@ -270,14 +271,30 @@ async function openCreate(q) {
     `<label><input type="checkbox" class="cAff" value="${c}" ${want.includes(c) ? 'checked' : ''}> ${esc(AFF[c])}</label>`).join(' ');
   try {
     const m = await api('churchesAdmin');
-    const opts = m.churches.map(c => ({ value: c.church, label: c.section + ' — ' + c.church }));
-    if (q && q.church && !opts.some(o => o.value === q.church)) opts.unshift({ value: q.church, label: q.church + ' (من الطلب)' });
-    $('cChurch').innerHTML = '<option value="">اختر الكنيسة</option>' + opts.map(o => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('');
-    if (q) $('cChurch').value = q.church;
+    CHURCHES = m.churches;
+    const sections = m.sections || [];
+    if (q && q.church) {
+      const hit = CHURCHES.find(c => c.church === q.church);
+      if (!hit) { CHURCHES.push({ section: q.section || '', church: q.church }); }
+    }
+    const secs = [...new Set([...sections, ...CHURCHES.map(c => c.section)].filter(Boolean))];
+    $('cSection').innerHTML = '<option value="">اختر القطاع</option>' + secs.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
+    const hitNow = q && q.church ? CHURCHES.find(c => c.church === q.church) : null;
+    if (hitNow) $('cSection').value = hitNow.section;
+    fillChurches(q && q.church ? q.church : '');
   } catch (err) { msg(explain(err), false); }
   $('createBox').scrollIntoView({ behavior: 'smooth' });
 }
 $('btnNewTroop').addEventListener('click', () => openCreate(null));
+/* the churches of the chosen section, in the church dropdown */
+let CHURCHES = [];
+function fillChurches(pick) {
+  const sec = $('cSection').value;
+  const list = CHURCHES.filter(c => c.section === sec);
+  $('cChurch').innerHTML = '<option value="">اختر الكنيسة</option>' + list.map(c => `<option value="${esc(c.church)}">${esc(c.church)}</option>`).join('');
+  if (pick && list.some(c => c.church === pick)) $('cChurch').value = pick;
+}
+$('cSection').addEventListener('change', () => fillChurches(''));
 const ownAssoc = () => $('cOwnAssoc').checked;
 function showOwn() { $('cOwnWrap').classList.toggle('hidden', !ownAssoc()); $('cPickWrap').classList.toggle('hidden', ownAssoc()); }
 $('cOwnAssoc').addEventListener('change', showOwn);
@@ -314,10 +331,18 @@ loadSponsorChoices();
 $('cCancel').addEventListener('click', () => $('createBox').classList.add('hidden'));
 $('createForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const q = window.REQS.find(x => x.id === $('cRequest').value) || null;
+  const q = (window.REQS || []).find(x => x.id === $('cRequest').value) || null; // the requests list may not be loaded (opened from الفرق)
   const affs = [...document.querySelectorAll('.cAff:checked')].map(x => x.value);
+  if (!$('cSection').value) { msg('اختر القطاع.', false); return; }
   if (!$('cChurch').value) { msg('اختر الكنيسة.', false); return; }
-  if (ownAssoc() && !$('cSponsorOwn').value.trim()) { msg('اكتب اسم الجمعية الأهلية.', false); return; }
+  const need = [];
+  if (!$('cName').value.trim()) need.push('اسم الفريق');
+  if (ownAssoc() ? !$('cSponsorOwn').value.trim() : !$('cSponsorPick').value) need.push(ownAssoc() ? 'اسم الجمعية الأهلية' : 'الهيئة المشرفة');
+  if (!$('cSponsorAddress').value.trim()) need.push('عنوان الهيئة المشرفة');
+  if (!affs.length) need.push('الجمعية (اختر واحدة أو أكثر)');
+  if (!$('cUser').value.trim()) need.push('اسم مستخدم الفريق');
+  if (!/^\d{6,12}$/.test($('cPin').value)) need.push('الرقم السرى (6 إلى 12 رقماً)');
+  if (need.length) { msg('ناقص أو غير صحيح: ' + need.join('، '), false); return; }
   try {
     const made = await api('wsCreate', { name: $('cName').value.trim(), church: $('cChurch').value, sponsorType: $('cSponsorType').value,
       sponsorName: ownAssoc() ? $('cSponsorOwn').value.trim() : $('cSponsorPick').value, sponsorAddress: $('cSponsorAddress').value.trim(), affiliations: affs,
