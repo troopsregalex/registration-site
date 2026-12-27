@@ -124,6 +124,7 @@
       <div class="view hidden" data-view="units" id="paneUnits">
       <div id="sendBar" class="panel"></div>
       <div id="batches"></div>
+      <button class="act quiet" type="button" id="btnUnitsRefresh" title="تحديث الفرق وحالة الاستمارات">تحديث</button>
       <button class="act" type="button" id="btnNewTeam">＋ فريق جديد</button>
       <button class="act quiet" type="button" id="btnPlaceMembers" title="يضع الأعضاء الذين بلا فريق فى الفرق الموجودة، ولا ينشئ فرقاً">توزيع أفراد على الفرق</button>
       <button class="act quiet" type="button" id="btnTeamsAll" title="يبنى الفرق حسب قواعد المرحلة، بلا قادة بعد">إنشاء كل الفرق حسب القواعد</button>
@@ -464,6 +465,7 @@ function applyMemDetails() {
   $('memTable').classList.toggle('hide-details', hidden);
   $('btnMemDetails').textContent = hidden ? 'إظهار الرقم القومى والعنوان والموبايل' : 'إخفاء الرقم القومى والعنوان والموبايل';
 }
+$('btnUnitsRefresh').addEventListener('click', async () => { try { await dashLoad(); msg('تم التحديث.', true); } catch (e) { msg(explain(e), false); } });
 $('btnMemRefresh').addEventListener('click', async () => { try { await dashLoad(); msg('تم التحديث.', true); } catch (e) { msg(explain(e), false); } });
 $('btnMemDetails').addEventListener('click', () => {
   localStorage.setItem('memDetailsHidden', localStorage.getItem('memDetailsHidden') === '1' ? '0' : '1');
