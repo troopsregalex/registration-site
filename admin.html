@@ -71,22 +71,6 @@
     <section id="tab-requests" class="card hidden">
       <h2 style="margin-top:0">طلبات الفرق</h2>
       <div id="requests"></div>
-      <div id="createBox" class="hidden">
-        <h3>إنشاء فريق من الطلب</h3>
-        <form id="createForm">
-          <input type="hidden" id="cRequest">
-          <div class="row"><label>اسم الفريق <input id="cName" required maxlength="80"></label></div>
-          <div class="row"><label>نوع الهيئة
-            <select id="cSponsorType" required></select></label></div>
-          <div class="row"><label>اسم الهيئة المشرفة <input id="cSponsorName" required maxlength="160"></label></div>
-          <div class="row"><label>عنوان الهيئة المشرفة <input id="cSponsorAddress" required maxlength="300" style="min-width:320px"></label></div>
-          <div class="row" id="cAffs"></div>
-          <div class="row"><label>اسم مستخدم الفريق <input id="cUser" required maxlength="60" autocomplete="off"></label>
-            <label>الرقم السرى <input id="cPin" required inputmode="numeric" minlength="6" maxlength="12" autocomplete="off"></label></div>
-          <button class="act" type="submit">إنشاء الفريق</button>
-          <button class="act quiet" type="button" id="cCancel">إلغاء</button>
-        </form>
-      </div>
     </section>
 
     <section id="tab-links" class="card hidden">
@@ -109,6 +93,24 @@
 
     <section id="tab-troops" class="card hidden">
       <h2 style="margin-top:0">الفرق</h2>
+      <button class="act" type="button" id="btnNewTroop">＋ إنشاء فريق</button>
+      <div id="createBox" class="hidden">
+        <h3 id="cTitle">إنشاء فريق</h3>
+        <form id="createForm">
+          <input type="hidden" id="cRequest">
+          <div class="row"><label>اسم الفريق <input id="cName" required maxlength="80"></label>
+            <label>الكنيسة <select id="cChurch" required></select></label></div>
+          <div class="row"><label>نوع الهيئة
+            <select id="cSponsorType" required></select></label></div>
+          <div class="row"><label>اسم الهيئة المشرفة <input id="cSponsorName" required maxlength="160"></label></div>
+          <div class="row"><label>عنوان الهيئة المشرفة <input id="cSponsorAddress" required maxlength="300" style="min-width:320px"></label></div>
+          <div class="row" id="cAffs"></div>
+          <div class="row"><label>اسم مستخدم الفريق <input id="cUser" required maxlength="60" autocomplete="off"></label>
+            <label>الرقم السرى <input id="cPin" required inputmode="numeric" minlength="6" maxlength="12" autocomplete="off"></label></div>
+          <button class="act" type="submit">إنشاء الفريق</button>
+          <button class="act quiet" type="button" id="cCancel">إلغاء</button>
+        </form>
+      </div>
       <div id="troops"></div>
       <div class="row"><button class="act quiet" id="rebuild">إعادة بناء الفهرس</button><span class="muted" id="rebuildMsg"></span></div>
     </section>
@@ -238,36 +240,45 @@ async function loadRequests() {
 $('requests').addEventListener('click', async e => {
   const b = e.target.closest('button[data-r]'); if (!b) return;
   const id = b.dataset.id, act = b.dataset.r;
-  if (act === 'create') return openCreate(window.REQS.find(x => x.id === id));
+  if (act === 'create') { show('troops'); return openCreate(window.REQS.find(x => x.id === id)); }
   try {
     await api('requestSet', { id, status: act === 'approve' ? 'approved' : 'rejected' });
     msg('تم.', true); loadRequests();
   } catch (err) { msg(explain(err), false); }
 });
 
-function openCreate(q) {
+async function openCreate(q) {
   $('createBox').classList.remove('hidden');
-  $('cRequest').value = q.id;
-  $('cName').value = q.group;
-  $('cSponsorName').value = q.priest ? '' : '';
-  $('cSponsorAddress').value = '';
+  $('cTitle').textContent = q ? 'إنشاء فريق من الطلب' : 'إنشاء فريق جديد';
+  $('cRequest').value = q ? q.id : '';
+  $('cName').value = q ? q.group : '';
+  $('cSponsorName').value = ''; $('cSponsorAddress').value = '';
   $('cUser').value = ''; $('cPin').value = '';
-  const want = q.associations || [];
+  const want = q ? (q.associations || []) : [];
   $('cAffs').innerHTML = '<span class="muted">الجمعية:</span> ' + ['M', 'F', 'Y', 'A'].map(c =>
     `<label><input type="checkbox" class="cAff" value="${c}" ${want.includes(c) ? 'checked' : ''}> ${esc(AFF[c])}</label>`).join(' ');
+  try {
+    const m = await api('churchesAdmin');
+    const opts = m.churches.map(c => ({ value: c.church, label: c.section + ' — ' + c.church }));
+    if (q && q.church && !opts.some(o => o.value === q.church)) opts.unshift({ value: q.church, label: q.church + ' (من الطلب)' });
+    $('cChurch').innerHTML = '<option value="">اختر الكنيسة</option>' + opts.map(o => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('');
+    if (q) $('cChurch').value = q.church;
+  } catch (err) { msg(explain(err), false); }
   $('createBox').scrollIntoView({ behavior: 'smooth' });
 }
+$('btnNewTroop').addEventListener('click', () => openCreate(null));
 $('cCancel').addEventListener('click', () => $('createBox').classList.add('hidden'));
 $('createForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const q = window.REQS.find(x => x.id === $('cRequest').value);
+  const q = window.REQS.find(x => x.id === $('cRequest').value) || null;
   const affs = [...document.querySelectorAll('.cAff:checked')].map(x => x.value);
+  if (!$('cChurch').value) { msg('اختر الكنيسة.', false); return; }
   try {
-    const made = await api('wsCreate', { name: $('cName').value.trim(), church: q.church, sponsorType: $('cSponsorType').value,
+    const made = await api('wsCreate', { name: $('cName').value.trim(), church: $('cChurch').value, sponsorType: $('cSponsorType').value,
       sponsorName: $('cSponsorName').value.trim(), sponsorAddress: $('cSponsorAddress').value.trim(), affiliations: affs,
       username: $('cUser').value.trim(), pin: $('cPin').value, loginName: $('cName').value.trim() });
-    await api('requestSet', { id: q.id, status: 'created', workspaceId: made.workspaceId });
-    msg('تم إنشاء الفريق.', true); $('createBox').classList.add('hidden'); loadRequests();
+    if (q) await api('requestSet', { id: q.id, status: 'created', workspaceId: made.workspaceId });
+    msg('تم إنشاء الفريق.', true); $('createBox').classList.add('hidden'); if (q) loadRequests(); loadTroops();
   } catch (err) { msg(explain(err), false); }
 });
 
