@@ -178,6 +178,10 @@
         <div class="row">
           <label>الملف <input type="file" id="impFile" accept=".xlsx,.csv,.txt"></label>
         </div>
+        <div class="row">
+          <label style="flex:1">أو من جدول جوجل (المعرّف أو الرابط) <input id="impSheet" dir="ltr" style="min-width:260px"></label>
+          <button class="act quiet" type="button" id="impSheetGo">قراءة من الجدول</button>
+        </div>
         <ul class="msgs" id="impMsg" aria-live="polite"></ul>
         <div id="impPreview"></div>
         <div class="row" style="margin-top:8px"><button class="act quiet" type="button" id="impClose">إغلاق</button></div>
@@ -221,7 +225,8 @@ function explain(e) {
   const table = { NO_SESSION: 'انتهت الجلسة. سجل الدخول مرة أخرى.', BAD_LOGIN: 'اسم المستخدم أو الرقم السرى غير صحيح.',
     NOT_ALLOWED: 'غير مسموح.', BAD_STATE: 'الحالة الحالية لا تسمح بهذه الخطوة.', NOT_PRINTED: 'اطبع الدفعة أولاً.',
     NOTE_REQUIRED: 'اكتب سبب الإرجاع.', USERNAME_TAKEN: 'اسم المستخدم مستخدم بالفعل.', BAD_PIN: 'الرقم السرى 6 أرقام على الأقل.',
-    BAD_USERNAME: 'اسم المستخدم: حروف إنجليزية وأرقام فقط (3 إلى 60).', CHURCH_LIMIT: 'وصلت الكنيسة للحد الأقصى.' };
+    BAD_USERNAME: 'اسم المستخدم: حروف إنجليزية وأرقام فقط (3 إلى 60).', CHURCH_LIMIT: 'وصلت الكنيسة للحد الأقصى.',
+    BAD_SHEET_ID: 'معرّف الجدول أو رابطه غير صحيح.', SHEET_NOT_OPEN: 'تعذر فتح الجدول. تأكد أنه مشارك مع حساب المنصة أو عام بالرابط.', NO_HEADER: 'لم أجد صف العناوين (Name وID) فى الجدول.' };
   if (code.startsWith('LOCKED')) return 'الحساب مقفل بسبب محاولات خاطئة. حاول بعد ' + (m.split(':')[1] || '15') + ' دقيقة.';
   return table[code] || m;
 }
@@ -560,16 +565,29 @@ async function readImportFile(file) {
   }
   throw new Error('لم أجد صف عناوين فيه «الاسم» أو «Name». تأكد من الملف.');
 }
+/* the preview of rows to import (from a file or from a sheet) */
+function showImportPreview(ok, bad, note) {
+  IMP.rows = ok;
+  $('impPreview').innerHTML = `<p>${note ? esc(note) + '<br>' : ''}${ok.length} عضو جاهز للاستيراد، ${bad.length} صف مرفوض.</p>
+    ${bad.length ? '<div class="chk e">' + bad.slice(0, 30).map(esc).join('<br>') + (bad.length > 30 ? '<br>…' : '') + '</div>' : ''}
+    <button class="act" type="button" id="impGo" ${ok.length ? '' : 'disabled'}>استيراد ${ok.length} عضو إلى ${esc(IMP.name)}</button>`;
+}
 $('impFile').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
   $('impMsg').innerHTML = ''; $('impPreview').innerHTML = '';
   try {
     const { ok, bad } = await readImportFile(f);
-    IMP.rows = ok;
-    $('impPreview').innerHTML = `<p>${ok.length} عضو جاهز للاستيراد، ${bad.length} صف مرفوض.</p>
-      ${bad.length ? '<div class="chk e">' + bad.slice(0, 30).map(esc).join('<br>') + (bad.length > 30 ? '<br>…' : '') + '</div>' : ''}
-      <button class="act" type="button" id="impGo" ${ok.length ? '' : 'disabled'}>استيراد ${ok.length} عضو إلى ${esc(IMP.name)}</button>`;
+    showImportPreview(ok, bad);
   } catch (err) { $('impMsg').innerHTML = `<li class="err">${esc(err.message || err)}</li>`; }
+});
+$('impSheetGo').addEventListener('click', async () => {
+  const id = $('impSheet').value.trim();
+  $('impMsg').innerHTML = ''; $('impPreview').innerHTML = '';
+  if (!id) { $('impMsg').innerHTML = '<li class="err">ضع معرّف الجدول أو رابطه.</li>'; return; }
+  try {
+    const r = await api('sheetRows', { sheetId: id });
+    showImportPreview(r.rows, r.skipped, `الجدول «${r.title}»: ${r.total} صف فيه بيانات.`);
+  } catch (err) { $('impMsg').innerHTML = `<li class="err">${esc(explain(err))}</li>`; }
 });
 $('impPreview').addEventListener('click', async e => {
   if (!e.target.closest('#impGo')) return;
