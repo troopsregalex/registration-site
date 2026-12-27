@@ -326,10 +326,19 @@ function dashRender() {
     const names = [t.leaderId, t.assistantId, t.assistant2Id].filter(Boolean).map(id => { const l = DASH.rows.leaders[id]; return l ? (l.nameAr || '—') : '—'; });
     const checks = DASH.checks[t.id] || [];
     const isLocked = !!locked[t.id];
+    const band = (DASH.bands[g] || []).find(b => b.stage === t.stage), need = leadersNeededOf(band, ms.length);
+    const slotDefs = [['leaderId', 'القائد'], ['assistantId', 'المساعد'], ['assistant2Id', 'المساعد الثانى']].slice(0, Math.min(3, Math.max(1, need)));
+    const pool = rowsOf('leaders').filter(l => (l.gender || '') === g);
+    const slotHtml = slotDefs.map(([f, label]) => {
+      const taken = [t.leaderId, t.assistantId, t.assistant2Id].filter(x => x && x !== t[f]);
+      return `<label class="slot">${label} <select data-slot="${f}" data-team="${esc(t.id)}" ${isLocked ? 'disabled' : ''}><option value="">— لم يُختر —</option>` +
+        pool.filter(l => !taken.includes(l.id)).map(l => `<option value="${esc(l.id)}"${l.id === t[f] ? ' selected' : ''}>${esc(l.nameAr || '')}</option>`).join('') + '</select></label>';
+    }).join(' ');
     return `<div class="team ${isLocked ? 'locked' : ''}">
       <h3>${esc(t.stage)} — فريق ${esc(t.number)} <span class="badge">${ms.length} عضو</span>
         ${isLocked ? '<span class="badge">مرسل للتسجيل</span>' : ''}</h3>
-      <div class="muted">القادة: ${names.length ? names.map(esc).join('، ') : 'لم يُختر قائد'}</div>
+      ${isLocked ? `<div class="muted">القادة: ${names.length ? names.map(esc).join('، ') : 'لم يُختر قائد'}</div>`
+        : `<div class="slots"><span class="muted">يحتاج: ${esc(needLabelOf(need))}</span> ${slotHtml}${need > 3 ? ` <span class="muted">(يحتاج ${need} قادة، الحقول ٣ فقط)</span>` : ''}</div>`}
       ${checks.map(c => `<div class="chk ${c.level}">${c.level === 'e' ? '✖' : '⚠'} ${esc(c.text)}</div>`).join('')}
       ${isLocked ? '' : `<div style="margin:6px 0"><button class="act quiet" data-a="editTeam" data-id="${esc(t.id)}">تعديل الفريق</button>
         <button class="act quiet" data-a="addMember" data-id="${esc(t.id)}">إضافة عضو</button>
@@ -342,11 +351,18 @@ function dashRender() {
     </div>`;
   }).join('') : '<p class="muted">لا توجد فرق بعد لهذه النوع. اضغط «فريق جديد».</p>';
 }
+/* the leaders a team needs (the same rule as the server): by the stage's ratio, or 2 when above its assistant limit */
+function leadersNeededOf(band, count) {
+  if (!band || !count) return 1;
+  if (+band.perLeader > 0) return Math.max(1, Math.ceil(count / +band.perLeader));
+  return (band.asstAbove != null && band.asstAbove !== '' && count > +band.asstAbove) ? 2 : 1;
+}
+function needLabelOf(n) { return n <= 1 ? 'قائد' : n === 2 ? 'قائد + مساعد' : 'قائد + ' + (n - 1) + ' مساعدين'; }
 function renderSend(g) {
   const batches = rowsOf('submissions').filter(x => x.gender === g && x.status !== 'returned');
   if (batches.length) { $('sendBar').innerHTML = `<b>تم إرسال الدفعة</b> — ${esc(BATCH_STATUS[batches[0].status] || batches[0].status)}`; return; }
   const y = new Date().getFullYear(), defY = new Date().getMonth() >= 5 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
-  $('sendBar').innerHTML = `<div class="row"><label style="margin:0">سنة التسجيل <input id="regYear" value="${defY}" style="width:150px"></label>
+  $('sendBar').innerHTML = `<div class="row"><label style="margin:0">سنة التسجيل للدفعة <input id="sendYear" value="${defY}" style="width:150px"></label>
     <button class="act" type="button" id="btnSend">إرسال للتسجيل</button></div>
     <div class="muted">لن تُعدَّل الفرق بعد الإرسال حتى يعيدها المسؤول أو تكتمل.</div>`;
 }
@@ -439,6 +455,11 @@ $('memberForm').addEventListener('submit', async e => {
       address: $('mAddress').value.trim(), teamId, gender: team ? (team.gender || 'M') : DASH.gender, active: true } }]);
     $('memberBox').classList.add('hidden'); msg('تم حفظ العضو.', true);
   } catch (err) { msg(dashErr(err), false); }
+});
+$('teams').addEventListener('change', async e => {
+  const sel = e.target.closest('select[data-slot]'); if (!sel) return;
+  try { await dashSave([{ t: 'teams', id: sel.dataset.team, set: { [sel.dataset.slot]: sel.value } }]); msg('تم حفظ القائد.', true); }
+  catch (err) { msg(explain(err), false); dashRender(); }
 });
 $('teams').addEventListener('click', async e => {
   const b = e.target.closest('button[data-a]'); if (!b) return;
@@ -761,7 +782,7 @@ $('btnExportLeaders').addEventListener('click', async () => {
 
 $('sendBar').addEventListener('click', async e => {
   if (!e.target.closest('#btnSend')) return;
-  const regYear = $('regYear').value.trim(), g = DASH.gender;
+  const regYear = $('sendYear').value.trim(), g = DASH.gender;
   try {
     await api('submit', { gender: g, regYear });
     msg('تم إرسال الدفعة للتسجيل.', true);
