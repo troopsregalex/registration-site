@@ -74,6 +74,35 @@
     <section id="tab-requests" class="card hidden">
       <h2 style="margin-top:0">طلبات الفرق</h2>
       <div id="requests"></div>
+      <div id="reqEdit" class="panel hidden">
+        <h3 style="margin-top:0">تعديل الطلب: <span id="reHead"></span></h3>
+        <p class="muted">لا يتغير شيء فى الفريق قبل الإنشاء. الرقم السرى: اتركه فارغاً ليبقى كما اختاره الفريق.</p>
+        <div class="row">
+          <label>القطاع <input id="reSection"></label><label>الكنيسة <input id="reChurch" style="min-width:260px"></label>
+          <label>المجموعة <input id="reGroup"></label><label>الكاهن <input id="rePriest"></label>
+        </div>
+        <div class="row">
+          <label>اسم القائد <input id="reLeaderName"></label><label>موبايل القائد <input id="reLeaderPhone" dir="ltr"></label>
+          <label>مسؤول التسجيل <input id="reRegOfficer"></label><label>موبايل مسؤول التسجيل <input id="reRegOfficerPhone" dir="ltr"></label>
+        </div>
+        <div class="row">
+          <label>البريد الإلكترونى <input id="reEmail" dir="ltr" style="min-width:260px"></label>
+          <label>اسم المستخدم للدخول <input id="reUser" dir="ltr"></label>
+          <label>رقم سرى جديد <input id="rePin" dir="ltr" inputmode="numeric" maxlength="12" placeholder="اتركه فارغاً"></label>
+        </div>
+        <div class="row"><span>الجمعية:</span>
+          <label><input type="checkbox" class="reAff" value="M"> بحرية</label>
+          <label><input type="checkbox" class="reAff" value="F"> مرشدات</label>
+          <label><input type="checkbox" class="reAff" value="Y"> فتيان</label>
+          <label><input type="checkbox" class="reAff" value="A"> جوية</label>
+        </div>
+        <div class="row">
+          <label class="check"><input type="checkbox" id="reHasAssoc"> لدينا جمعية أهلية</label>
+          <label>اسم الجمعية الأهلية <input id="reAssocName"></label><label>عنوانها <input id="reAssocAddr"></label>
+        </div>
+        <div class="row"><button class="act" type="button" id="reSave">حفظ التعديل</button><button class="act quiet" type="button" id="reCancel">إلغاء</button><button class="act warn" type="button" id="reDelete">حذف نهائى</button></div>
+        <ul class="msgs" id="reMsg" aria-live="polite"></ul>
+      </div>
     </section>
 
     <section id="tab-links" class="card hidden">
@@ -269,7 +298,7 @@ async function loadRequests() {
     $('requests').innerHTML = `<table><thead><tr><th>الكنيسة</th><th>المجموعة</th><th>الكاهن</th><th>القائد</th><th>مسؤول التسجيل</th><th>الجمعية</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>` +
       rows.map(q => {
         let act = '';
-        if (q.status === 'new') act = `<button class="act" data-r="approve" data-id="${esc(q.id)}">موافقة وإنشاء الفريق</button><button class="act warn" data-r="reject" data-id="${esc(q.id)}">رفض</button><button class="act warn" data-r="delete" data-id="${esc(q.id)}" data-name="${esc(q.group)}">حذف</button>`;
+        if (q.status === 'new') act = `<button class="act quiet" data-r="edit" data-id="${esc(q.id)}">عرض / تعديل</button><button class="act" data-r="approve" data-id="${esc(q.id)}">موافقة وإنشاء الفريق</button><button class="act warn" data-r="reject" data-id="${esc(q.id)}">رفض</button><button class="act warn" data-r="delete" data-id="${esc(q.id)}" data-name="${esc(q.group)}">حذف</button>`;
         if (q.status === 'approved') act = `<button class="act" data-r="create" data-id="${esc(q.id)}">إنشاء الفريق</button><button class="act warn" data-r="reject" data-id="${esc(q.id)}">رفض</button>`;
         return `<tr><td>${esc(q.church)}${q.churchNew ? ' <span class="badge urgent">كنيسة جديدة: أضفها من تبويب الكنائس</span>' : ''}</td><td>${esc(q.group)}</td><td>${esc(q.priest)}</td>
           <td>${esc(q.leaderName)}<br><span class="muted" dir="ltr">${esc(q.leaderPhone)}</span></td>
@@ -284,6 +313,7 @@ $('requests').addEventListener('click', async e => {
   const b = e.target.closest('button[data-r]'); if (!b) return;
   const id = b.dataset.id, act = b.dataset.r;
   if (act === 'create') { show('troops'); return openCreate((window.REQS || []).find(x => x.id === id)); }
+  if (act === 'edit') return openReqEdit(id);
   if (act === 'approve') { // approve and go straight on to creating the troop (its login goes live then)
     try { await api('requestSet', { id, status: 'approved' }); } catch (err) { return msg(explain(err), false); }
     loadRequests(); show('troops'); return openCreate((window.REQS || []).find(x => x.id === id) || { id, status: 'approved' });
@@ -298,6 +328,54 @@ $('requests').addEventListener('click', async e => {
     await api('requestSet', { id, status: act === 'approve' ? 'approved' : 'rejected' });
     msg('تم.', true); loadRequests();
   } catch (err) { msg(explain(err), false); }
+});
+
+/* ---- view and correct a pending request ---- */
+let REQ_EDIT_ID = '';
+function openReqEdit(id) {
+  const q = (window.REQS || []).find(x => x.id === id); if (!q) return msg('الطلب غير موجود. حدّث الصفحة.', false);
+  REQ_EDIT_ID = id;
+  $('reHead').textContent = `${q.group || ''} — ${q.church || ''}`;
+  $('reSection').value = q.section || ''; $('reChurch').value = q.church || ''; $('reGroup').value = q.group || '';
+  $('rePriest').value = q.priest || ''; $('reLeaderName').value = q.leaderName || ''; $('reLeaderPhone').value = q.leaderPhone || '';
+  $('reRegOfficer').value = q.regOfficer || ''; $('reRegOfficerPhone').value = q.regOfficerPhone || ''; $('reEmail').value = q.email || '';
+  $('reUser').value = q.username || ''; $('rePin').value = '';
+  const assocs = q.associations || [];
+  document.querySelectorAll('.reAff').forEach(c => { c.checked = assocs.includes(c.value); });
+  $('reHasAssoc').checked = !!q.hasAssoc; $('reAssocName').value = q.assocName || ''; $('reAssocAddr').value = q.assocAddress || '';
+  $('reMsg').innerHTML = '';
+  $('reqEdit').classList.remove('hidden');
+  $('reqEdit').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+$('reCancel').addEventListener('click', () => $('reqEdit').classList.add('hidden'));
+$('reDelete').addEventListener('click', async () => {
+  const name = $('reHead').textContent;
+  if (!confirm('حذف الطلب «' + name + '» نهائياً من الجدول؟ لا يمكن التراجع.')) return;
+  try { await api('requestDelete', { id: REQ_EDIT_ID }); $('reqEdit').classList.add('hidden'); msg('تم حذف الطلب نهائياً.', true); loadRequests(); }
+  catch (err) { $('reMsg').innerHTML = `<li class="err">${esc(explain(err))}</li>`; }
+});
+$('reSave').addEventListener('click', async () => {
+  const data = {
+    id: REQ_EDIT_ID, section: $('reSection').value.trim(), church: $('reChurch').value.trim(), group: $('reGroup').value.trim(),
+    priest: $('rePriest').value.trim(), leaderName: $('reLeaderName').value.trim(), leaderPhone: $('reLeaderPhone').value.trim(),
+    regOfficer: $('reRegOfficer').value.trim(), regOfficerPhone: $('reRegOfficerPhone').value.trim(), email: $('reEmail').value.trim(),
+    username: $('reUser').value.trim().toLowerCase(), pin: $('rePin').value.trim(),
+    associations: [...document.querySelectorAll('.reAff:checked')].map(c => c.value),
+    hasAssoc: $('reHasAssoc').checked, assocName: $('reAssocName').value.trim(), assocAddress: $('reAssocAddr').value.trim()
+  };
+  if (!data.hasAssoc) { data.assocName = ''; data.assocAddress = ''; }
+  const need = ['group', 'priest', 'leaderName', 'leaderPhone', 'regOfficer', 'regOfficerPhone', 'email', 'username', 'section', 'church']
+    .filter(k => !data[k]).map(k => ({ group: 'المجموعة', priest: 'الكاهن', leaderName: 'اسم القائد', leaderPhone: 'موبايل القائد',
+      regOfficer: 'مسؤول التسجيل', regOfficerPhone: 'موبايل مسؤول التسجيل', email: 'البريد الإلكترونى', username: 'اسم المستخدم',
+      section: 'القطاع', church: 'الكنيسة' })[k]);
+  if (!data.associations.length) need.push('الجمعية');
+  if (need.length) { $('reMsg').innerHTML = `<li class="err">ناقص: ${esc(need.join('، '))}</li>`; return; }
+  try {
+    await api('requestUpdate', data);
+    $('reMsg').innerHTML = '<li class="ok">تم حفظ التعديل.</li>';
+    loadRequests();
+    setTimeout(() => $('reqEdit').classList.add('hidden'), 800);
+  } catch (err) { $('reMsg').innerHTML = `<li class="err">${esc(explain(err))}</li>`; }
 });
 
 async function openCreate(q) {
