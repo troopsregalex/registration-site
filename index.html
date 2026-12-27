@@ -15,7 +15,8 @@
   input, select { width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 1rem; border: 1px solid #c9ced9; border-radius: 8px; background: #fff; }
   fieldset { border: 1px solid #c9ced9; border-radius: 8px; padding: 10px 12px; margin: 14px 0 0; }
   legend { font-weight: 600; padding: 0 4px; }
-  .check { display: flex; align-items: center; justify-content: flex-start; direction: rtl; gap: 8px; font-weight: 400; margin: 6px 0; }
+  .check { display: flex; width: 100%; box-sizing: border-box; align-items: center; justify-content: flex-start; direction: rtl; gap: 8px; font-weight: 400; margin: 6px 0; }
+  input[type=checkbox] { width: auto; padding: 0; margin: 0; flex: none; border: 0; }
   #assocs { direction: rtl; text-align: right; }
   #assocs input[type=checkbox] { width: auto; padding: 0; margin: 0; flex: none; border: 0; }
   #assocs legend .hint { direction: rtl; unicode-bidi: isolate; }
