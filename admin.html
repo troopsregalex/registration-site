@@ -176,7 +176,6 @@
         <h3 style="margin-top:0">استيراد أعضاء: <span id="impName"></span></h3>
         <p class="muted">ملف Excel (.xlsx) أو CSV فيه الأعمدة: الاسم (Name)، الرقم القومى (ID)، العنوان (Address)، الموبايل (Phone Number). الرقم القومى لازم يكون 14 رقماً. القسم (بحرية / مرشدات) يحدده الرقم القومى، والفريق يحدده السن.</p>
         <div class="row">
-          <label>شهر التسجيل <select id="impMonth"></select></label>
           <label>الملف <input type="file" id="impFile" accept=".xlsx,.csv,.txt"></label>
         </div>
         <ul class="msgs" id="impMsg" aria-live="polite"></ul>
@@ -511,7 +510,6 @@ const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ما
 function openImport(id, name) {
   IMP.ws = id; IMP.name = name; IMP.rows = [];
   $('impName').textContent = name;
-  $('impMonth').innerHTML = MONTHS_AR.map((n, i) => `<option value="${i + 1}"${i === 5 ? ' selected' : ''}>${n}</option>`).join('');
   $('impFile').value = ''; $('impMsg').innerHTML = ''; $('impPreview').innerHTML = '';
   $('importPanel').classList.remove('hidden');
   $('importPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -577,7 +575,7 @@ $('impPreview').addEventListener('click', async e => {
   if (!e.target.closest('#impGo')) return;
   const btn = e.target.closest('#impGo'); btn.disabled = true;
   try {
-    const r = await api('wsImportMembers', { workspaceId: IMP.ws, rows: IMP.rows, regMonth: Number($('impMonth').value) });
+    const r = await api('wsImportMembers', { workspaceId: IMP.ws, rows: IMP.rows });
     const unplaced = r.unplaced.length ? `<br>${r.unplaced.length} بدون فريق (${esc([...new Set(r.unplaced.map(x => x.reason))].join('، '))}). يمكن توزيعهم من الفريق.` : '';
     const rej = r.rejected.length ? `<br>${r.rejected.length} صف مرفوض.` : '';
     const ref = r.refused ? `<br>${r.refused} لم يُحفظ لأن فريقه مرسل للتسجيل.` : '';
