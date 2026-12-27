@@ -63,6 +63,8 @@
 
     <label for="regOfficerPhone">رقم مسؤول التسجيل <span class="hint">(يُرسل عليه اسم المستخدم والرقم السرى)</span></label>
     <input id="regOfficerPhone" type="tel" inputmode="tel" required autocomplete="off">
+    <label for="regEmail">البريد الإلكترونى لمسؤول التسجيل <span class="hint">(يُرسل عليه اسم المستخدم والرقم السرى عند اعتماد الفريق)</span></label>
+    <input id="regEmail" type="email" required autocomplete="off" dir="ltr">
 
     <fieldset id="assocs">
       <legend>الجمعية <span class="hint" dir="rtl">(جمعية واحدة، أو مرشدات مع جمعية أخرى)</span></legend>
@@ -189,6 +191,7 @@ $('reqForm').addEventListener('submit', async e => {
     group: $('group').value.trim(), priest: $('priest').value.trim(),
     leaderName: $('leaderName').value.trim(), leaderPhone: $('leaderPhone').value.trim(),
     regOfficer: $('regOfficer').value.trim(), regOfficerPhone: $('regOfficerPhone').value.trim(),
+    email: $('regEmail').value.trim(),
     associations: picked,
     hasAssoc: $('hasAssoc').checked, assocName: $('assocName').value.trim(), assocAddress: $('assocAddress').value.trim()
   };
