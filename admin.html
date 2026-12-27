@@ -666,6 +666,7 @@ async function loadTroops() {
           <button class="act quiet" data-t="pin" data-u="${esc(login ? login.username : '')}">رقم سرى جديد</button>
           <button class="act ${x.status === 'active' ? 'warn' : ''}" data-t="${x.status === 'active' ? 'disable' : 'enable'}" data-id="${esc(x.id)}">${x.status === 'active' ? 'إيقاف' : 'تفعيل'}</button>
           <button class="act quiet" data-t="import" data-id="${esc(x.id)}" data-name="${esc(x.name)}">استيراد أعضاء</button>
+          <button class="act quiet" data-t="view" data-id="${esc(x.id)}">فتح الفريق</button>
           <button class="act warn" data-t="delete" data-id="${esc(x.id)}" data-name="${esc(x.name)}">حذف</button></td></tr>`;
       }).join('') + '</tbody></table>';
   } catch (e) { $('troops').innerHTML = `<p class="muted">${esc(explain(e))}</p>`; }
@@ -675,6 +676,7 @@ $('troops').addEventListener('click', async e => {
   try {
     if (b.dataset.t === 'edit') return openEdit(b.dataset.id);
     if (b.dataset.t === 'import') return openImport(b.dataset.id, b.dataset.name);
+    if (b.dataset.t === 'view') return window.open('troop-view.html#' + encodeURIComponent(b.dataset.id), '_blank');
     if (b.dataset.t === 'delete') {
       if (!confirm('حذف الفريق «' + b.dataset.name + '»؟ يتوقف دخوله ويختفى من القائمة، وتبقى بياناته فى Drive.')) return;
       await api('wsDelete', { workspaceId: b.dataset.id }); msg('تم حذف الفريق.', true); return loadTroops();

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>عرض الفريق</title>
+<style>
+  body { font-family: system-ui, "Segoe UI", Tahoma, sans-serif; background: #f5f6f8; color: #1d2433; margin: 0; }
+  header { background: #2c4f7c; color: #fff; padding: 14px 20px; }
+  header .sub { opacity: .85; font-size: .95rem; margin-inline-start: 10px; }
+  header .ro { float: left; font-size: .85rem; opacity: .8; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px 20px 40px; }
+  section { background: #fff; border-radius: 10px; padding: 14px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow-x: auto; }
+  h2 { font-size: 1.1rem; margin: 0 0 10px; }
+  .count { font-weight: 400; color: #6b7385; font-size: .9rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid #e5e8ee; text-align: right; vertical-align: top; }
+  th { background: #f2f4f8; font-weight: 600; }
+  .muted { color: #6b7385; }
+  .msg { padding: 12px 14px; border-radius: 8px; background: #fbe9e9; color: #8a1c1c; line-height: 1.7; }
+</style>
+</head>
+<body>
+<header><strong id="title">عرض الفريق</strong><span class="sub" id="sub"></span><span class="ro">للعرض فقط</span></header>
+<main>
+  <div id="out"><p class="muted">جاري التحميل...</p></div>
+</main>
+<script>
+/* Read-only view of one troop for the platform admin. Opened from the admin page (same browser tab session). */
+const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const TEAM_G = { M: 'بحرية', F: 'مرشدات' }, PERSON_G = { M: 'ذكر', F: 'أنثى' };
+const id = decodeURIComponent(location.hash.replace(/^#/, ''));
+const token = sessionStorage.getItem('adminToken') || '';
+
+function fail(text) { document.getElementById('out').innerHTML = `<p class="msg">${esc(text)}</p>`; }
+async function call(action, data) {
+  const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, data, token }) });
+  const out = await res.json();
+  if (out.error) throw new Error(out.error);
+  return out.value;
+}
+function section(title, count, heads, rowsHtml) {
+  return `<section><h2>${title} <span class="count">(${count})</span></h2>` + (count
+    ? `<table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rowsHtml}</tbody></table>`
+    : '<p class="muted">لا يوجد</p>') + '</section>';
+}
+
+(async () => {
+  if (!id) return fail('لا يوجد فريق محدد.');
+  if (!token) return fail('سجّل الدخول إلى لوحة الإدارة فى هذا المتصفح أولاً، ثم اضغط «فتح الفريق» من جديد.');
+  try {
+    const v = await call('wsView', { workspaceId: id });
+    document.getElementById('title').textContent = v.workspace.name;
+    document.getElementById('sub').textContent = v.workspace.church ? '— ' + v.workspace.church : '';
+    document.title = v.workspace.name + ' — عرض الفريق';
+    const rows = v.rows, of = t => rows.filter(r => r.t === t);
+    const leaders = of('leaders'), teams = of('teams'), members = of('members');
+    const leaderName = lid => { const l = leaders.find(x => x.id === lid); return l ? (l.nameAr || '') : ''; };
+    const teamName = tid => { const t = teams.find(x => x.id === tid); return t ? `${TEAM_G[t.gender] || ''} ${t.stage || ''} — وحدة ${t.number || ''}` : ''; };
+    document.getElementById('out').innerHTML =
+      section('الفرق', teams.length, ['النوع', 'المرحلة', 'الوحدة', 'القائد', 'المساعد', 'المساعد الثانى'],
+        teams.map(t => `<tr><td>${esc(TEAM_G[t.gender] || '')}</td><td>${esc(t.stage)}</td><td>${esc(t.number)}</td><td>${esc(leaderName(t.leaderId))}</td><td>${esc(leaderName(t.assistantId))}</td><td>${esc(leaderName(t.assistant2Id))}</td></tr>`).join('')) +
+      section('القادة', leaders.length, ['الاسم', 'الاسم بالإنجليزية', 'الرقم القومى', 'الموبايل', 'النوع'],
+        leaders.map(l => `<tr><td>${esc(l.nameAr)}</td><td dir="ltr">${esc(l.nameEn)}</td><td dir="ltr">${esc(l.nid)}</td><td dir="ltr">${esc(l.mobile)}</td><td>${esc(PERSON_G[l.gender] || '')}</td></tr>`).join('')) +
+      section('الأعضاء', members.length, ['الاسم', 'الرقم القومى', 'الموبايل', 'النوع', 'الوحدة'],
+        members.map(m => `<tr><td>${esc(m.name)}</td><td dir="ltr">${esc(m.nid)}</td><td dir="ltr">${esc(m.mobile)}</td><td>${esc(PERSON_G[m.gender] || '')}</td><td>${esc(teamName(m.teamId))}</td></tr>`).join(''));
+  } catch (err) { fail(err.message === 'NOT_ALLOWED' ? 'هذه الصفحة لمسؤول المنصة فقط.' : 'تعذر تحميل الفريق: ' + err.message); }
+})();
+</script>
+</body>
+</html>
