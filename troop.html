@@ -122,6 +122,20 @@
       <button class="act" type="button" id="btnNewTeam">＋ فريق جديد</button>
       <button class="act quiet" type="button" id="btnPlaceMembers" title="يضع الأعضاء الذين بلا فريق فى الفرق الموجودة، ولا ينشئ فرقاً">توزيع أفراد على الفرق</button>
       <button class="act quiet" type="button" id="btnTeamsAll" title="يبنى الفرق حسب قواعد المرحلة، بلا قادة بعد">إنشاء كل الفرق حسب القواعد</button>
+      <button class="act quiet" type="button" id="btnTeamSet" title="بيانات الفريق التى تظهر فى استمارة التسجيل">إعدادات الفريق</button>
+      <div id="teamSetBox" class="panel hidden">
+        <h3 style="margin-top:0">إعدادات الفريق (تظهر فى الاستمارة)</h3>
+        <form id="teamSetForm" novalidate>
+          <div class="grid2">
+            <label>اسم الهيئة / الفريق <input id="sName"></label>
+            <label>القطاع التابع له الهيئة <input id="sSector"></label>
+            <label>اسم الهيئة المشرفة <input id="sBody"></label>
+            <label>عنوان مقر الفريق بالتفصيل <input id="sHq"></label>
+          </div>
+          <button class="act" type="submit">حفظ الإعدادات</button>
+          <button class="act quiet" type="button" id="sCancel">إلغاء</button>
+        </form>
+      </div>
       <div id="teamBox" class="panel hidden">
         <h3 style="margin-top:0" id="teamTitle">فريق جديد</h3>
         <form id="teamForm" novalidate>
@@ -306,7 +320,7 @@ function lockedTeams() {
 async function dashChecks() { const c = await api('teamCheck'); DASH.checks = c.checks; DASH.bands = c.bands; }
 async function dashLoad() {
   const r = await api('load');
-  DASH.rev = r.rev; DASH.rows = { teams: {}, members: {}, leaders: {}, submissions: {} };
+  DASH.rev = r.rev; DASH.rows = { teams: {}, members: {}, leaders: {}, submissions: {}, settings: {} };
   applyRows(r.rows); await dashChecks(); dashRender();
 }
 async function dashSave(changes) {
@@ -400,6 +414,24 @@ function openTeam(t) {
   $('teamBox').classList.remove('hidden'); $('teamBox').scrollIntoView({ behavior: 'smooth' });
 }
 $('btnNewTeam').addEventListener('click', () => openTeam(null));
+/* team form settings: one settings row (id teamForm) with the team name, sector, sponsoring body and HQ */
+function teamSettings() {
+  const row = (DASH.rows.settings || {}).teamForm; const v = row ? row.value : null;
+  return (typeof v === 'string' ? (v ? JSON.parse(v) : {}) : (v || {}));
+}
+$('btnTeamSet').addEventListener('click', () => {
+  const v = teamSettings();
+  $('sName').value = v.teamName || ''; $('sSector').value = v.sector || '';
+  $('sBody').value = v.body || ''; $('sHq').value = v.hq || '';
+  $('teamSetBox').classList.remove('hidden'); $('sName').focus();
+});
+$('sCancel').addEventListener('click', () => $('teamSetBox').classList.add('hidden'));
+$('teamSetForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const value = { teamName: $('sName').value.trim(), sector: $('sSector').value.trim(), body: $('sBody').value.trim(), hq: $('sHq').value.trim() };
+  try { await dashSave([{ t: 'settings', id: 'teamForm', set: { value: JSON.stringify(value) } }]); $('teamSetBox').classList.add('hidden'); msg('تم حفظ إعدادات الفريق.', true); }
+  catch (err) { msg('تعذر الحفظ: ' + err.message); }
+});
 $('btnPlaceMembers').addEventListener('click', async () => {
   const b = $('btnPlaceMembers'); b.disabled = true;
   try {
