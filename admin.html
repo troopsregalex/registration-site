@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة الإدارة</title>
+<style>
+  body { font-family: system-ui, "Segoe UI", Tahoma, sans-serif; background: #f5f6f8; color: #1d2433; margin: 0; }
+  header { background: #1f5c99; color: #fff; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  header h1 { font-size: 1.2rem; margin: 0; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  nav button { background: transparent; color: #fff; border: 1px solid #ffffff88; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  nav button.on { background: #fff; color: #1f5c99; font-weight: 700; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  section.card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  th, td { text-align: right; padding: 8px 6px; border-bottom: 1px solid #e5e8ef; vertical-align: top; }
+  th { color: #4a5366; font-weight: 600; }
+  button.act { margin: 2px; padding: 6px 10px; border: 0; border-radius: 6px; background: #1f5c99; color: #fff; cursor: pointer; font-size: .9rem; }
+  button.act.warn { background: #a33a3a; }
+  button.act.quiet { background: #e6eaf1; color: #1d2433; }
+  input, select { padding: 8px 10px; font-size: 1rem; border: 1px solid #c9ced9; border-radius: 6px; box-sizing: border-box; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  .muted { color: #6b7385; font-size: .9rem; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #e6eaf1; font-size: .85rem; }
+  .badge.urgent { background: #fbe3c4; }
+  .msg { padding: 10px 12px; border-radius: 8px; margin: 10px 0; display: none; }
+  .msg.ok { background: #e7f5ea; color: #145a24; display: block; }
+  .msg.err { background: #fbe9e9; color: #8a1c1c; display: block; }
+  #login { max-width: 360px; margin: 60px auto; }
+  #login input { width: 100%; margin: 6px 0 12px; }
+  #login button { width: 100%; padding: 10px; font-weight: 700; background: #1f5c99; color: #fff; border: 0; border-radius: 8px; cursor: pointer; }
+  .hidden { display: none !important; }
+  details { margin-top: 8px; }
+</style>
+</head>
+<body>
+<div id="login" class="card">
+  <h1 style="font-size:1.3rem;margin-top:0">دخول الإدارة</h1>
+  <form id="loginForm">
+    <label for="lu">اسم المستخدم</label>
+    <input id="lu" autocomplete="username" required>
+    <label for="lp">الرقم السرى</label>
+    <input id="lp" type="password" inputmode="numeric" autocomplete="current-password" required>
+    <button type="submit">دخول</button>
+  </form>
+  <div id="loginMsg" class="msg err"></div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>لوحة الإدارة</h1>
+    <nav>
+      <button data-tab="queue" class="on">الطابور</button>
+      <button data-tab="requests">الطلبات</button>
+      <button data-tab="troops">الفرق</button>
+      <button id="logout">خروج</button>
+    </nav>
+  </header>
+  <main>
+    <div id="msg" class="msg" role="status"></div>
+
+    <section id="tab-queue" class="card">
+      <h2 style="margin-top:0">الطابور <span id="deadline" class="muted"></span></h2>
+      <p class="muted">الدفعات التي تنتظر خطوة من الإدارة. الطباعة تسجل وقت الطباعة فقط.</p>
+      <div id="queue"></div>
+    </section>
+
+    <section id="tab-requests" class="card hidden">
+      <h2 style="margin-top:0">طلبات الفرق</h2>
+      <div id="requests"></div>
+      <div id="createBox" class="hidden">
+        <h3>إنشاء فريق من الطلب</h3>
+        <form id="createForm">
+          <input type="hidden" id="cRequest">
+          <div class="row"><label>اسم الفريق <input id="cName" required maxlength="80"></label></div>
+          <div class="row"><label>نوع الهيئة
+            <select id="cSponsorType" required></select></label></div>
+          <div class="row"><label>اسم الهيئة المشرفة <input id="cSponsorName" required maxlength="160"></label></div>
+          <div class="row"><label>عنوان الهيئة المشرفة <input id="cSponsorAddress" required maxlength="300" style="min-width:320px"></label></div>
+          <div class="row" id="cAffs"></div>
+          <div class="row"><label>اسم مستخدم الفريق <input id="cUser" required maxlength="60" autocomplete="off"></label>
+            <label>الرقم السرى <input id="cPin" required inputmode="numeric" minlength="6" maxlength="12" autocomplete="off"></label></div>
+          <button class="act" type="submit">إنشاء الفريق</button>
+          <button class="act quiet" type="button" id="cCancel">إلغاء</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="tab-troops" class="card hidden">
+      <h2 style="margin-top:0">الفرق</h2>
+      <div id="troops"></div>
+      <div class="row"><button class="act quiet" id="rebuild">إعادة بناء الفهرس</button><span class="muted" id="rebuildMsg"></span></div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* The live platform web app (admin and troop API). */
+const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
+const AFF = { M: 'بحرية', F: 'مرشدات', Y: 'فتيان', A: 'جوية' };
+const STATUS = { submitted: 'مرسلة', approved: 'موافق عليها', stamped: 'مختومة', ready: 'جاهزة للاستلام', picked_up: 'تم الاستلام', registered: 'مسجلة', returned: 'مرتجعة' };
+const REQ = { new: 'جديد', approved: 'موافق عليه', created: 'تم إنشاء الفريق', rejected: 'مرفوض' };
+const NEEDS = { approve: 'موافقة', print: 'طباعة', stamp: 'ختم', ready: 'جاهزة للاستلام' };
+const SPONSOR_TYPES = ['جمعية أهلية', 'هيئة مشرفة'];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let token = sessionStorage.getItem('adminToken') || '';
+
+function msg(text, ok, where) {
+  const m = $(where || 'msg');
+  m.textContent = text; m.className = 'msg ' + (ok ? 'ok' : 'err');
+  if (!text) m.className = 'msg';
+}
+
+/** POST {action, data, token} as text/plain; throws with the server's message */
+async function api(action, data) {
+  const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, data: data || {}, token }) });
+  const out = await res.json();
+  if (out.error) throw new Error(out.error);
+  return out.value;
+}
+function explain(e) {
+  const m = String(e && e.message || e);
+  const code = m.split(':')[0];
+  const table = { NO_SESSION: 'انتهت الجلسة. سجل الدخول مرة أخرى.', BAD_LOGIN: 'اسم المستخدم أو الرقم السرى غير صحيح.',
+    NOT_ALLOWED: 'غير مسموح.', BAD_STATE: 'الحالة الحالية لا تسمح بهذه الخطوة.', NOT_PRINTED: 'اطبع الدفعة أولاً.',
+    NOTE_REQUIRED: 'اكتب سبب الإرجاع.', USERNAME_TAKEN: 'اسم المستخدم مستخدم بالفعل.', BAD_PIN: 'الرقم السرى 6 أرقام على الأقل.',
+    BAD_USERNAME: 'اسم المستخدم: حروف إنجليزية وأرقام فقط (3 إلى 60).', CHURCH_LIMIT: 'وصلت الكنيسة للحد الأقصى.' };
+  if (code.startsWith('LOCKED')) return 'الحساب مقفل بسبب محاولات خاطئة. حاول بعد ' + (m.split(':')[1] || '15') + ' دقيقة.';
+  return table[code] || m;
+}
+
+/* ---- login ---- */
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  try {
+    const r = await (async () => {
+      const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'pinLogin', data: { username: $('lu').value.trim(), pin: $('lp').value } }) });
+      const out = await res.json(); if (out.error) throw new Error(out.error); return out.value;
+    })();
+    token = r.token; sessionStorage.setItem('adminToken', token);
+    await start();
+  } catch (err) { msg(explain(err), false, 'loginMsg'); }
+});
+$('logout').addEventListener('click', () => { sessionStorage.removeItem('adminToken'); token = ''; location.reload(); });
+
+async function start() {
+  const who = await api('platformLoad');
+  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  window.DATA = who;
+  $('cSponsorType').innerHTML = SPONSOR_TYPES.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+  show('queue');
+}
+
+/* ---- tabs ---- */
+document.querySelectorAll('nav button[data-tab]').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
+function show(tab) {
+  document.querySelectorAll('nav button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  ['queue', 'requests', 'troops'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== tab));
+  msg('', true);
+  if (tab === 'queue') loadQueue();
+  if (tab === 'requests') loadRequests();
+  if (tab === 'troops') loadTroops();
+}
+
+/* ---- queue ---- */
+async function loadQueue() {
+  try {
+    const q = await api('dashboardQueue');
+    $('deadline').textContent = `— ${q.daysLeft} يوماً حتى ١ يونيو`;
+    if (!q.queue.length) { $('queue').innerHTML = '<p class="muted">لا توجد دفعات تنتظر الإدارة.</p>'; return; }
+    $('queue').innerHTML = `<table><thead><tr><th>الفريق</th><th>السنة</th><th>الجمعية</th><th>الفرق</th><th>الحالة</th><th>المطلوب</th><th>إجراء</th></tr></thead><tbody>` +
+      q.queue.map(b => {
+        const btn = b.needs in NEEDS ? `<button class="act" data-step="${esc(b.needs)}" data-id="${esc(b.id)}" data-ws="${esc(b.workspaceId)}">${NEEDS[b.needs]}</button>` : '';
+        const ret = `<button class="act warn" data-step="return" data-id="${esc(b.id)}" data-ws="${esc(b.workspaceId)}">إرجاع</button>`;
+        return `<tr><td>${esc(b.workspaceName)}</td><td>${esc(b.regYear)}</td><td>${esc(AFF[b.gender] || b.gender)}</td><td>${esc(b.teams)}</td>
+          <td>${esc(STATUS[b.status] || b.status)}${b.printedAt ? ' <span class="badge">مطبوعة</span>' : ''}</td>
+          <td><span class="badge ${b.daysLeft <= 30 ? 'urgent' : ''}">${esc(b.needs)}</span></td><td>${btn} ${ret}</td></tr>`;
+      }).join('') + '</tbody></table>';
+  } catch (e) { $('queue').innerHTML = `<p class="muted">${esc(explain(e))}</p>`; }
+}
+$('queue').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-step]'); if (!b) return;
+  const step = b.dataset.step; let note = '';
+  if (step === 'return') { note = prompt('سبب الإرجاع (يظهر للفريق):') || ''; if (!note.trim()) return; }
+  try {
+    await api('reviewStep', { workspaceId: b.dataset.ws, submissionId: b.dataset.id, step, note });
+    msg('تم.', true); loadQueue();
+  } catch (err) { msg(explain(err), false); }
+});
+
+/* ---- requests ---- */
+async function loadRequests() {
+  try {
+    const r = await api('requestsList');
+    const rows = r.requests.slice().sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+    if (!rows.length) { $('requests').innerHTML = '<p class="muted">لا توجد طلبات.</p>'; return; }
+    $('requests').innerHTML = `<table><thead><tr><th>الكنيسة</th><th>المجموعة</th><th>الكاهن</th><th>القائد</th><th>مسؤول التسجيل</th><th>الجمعية</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>` +
+      rows.map(q => {
+        let act = '';
+        if (q.status === 'new') act = `<button class="act" data-r="approve" data-id="${esc(q.id)}">موافقة</button><button class="act warn" data-r="reject" data-id="${esc(q.id)}">رفض</button>`;
+        if (q.status === 'approved') act = `<button class="act" data-r="create" data-id="${esc(q.id)}">إنشاء الفريق</button><button class="act warn" data-r="reject" data-id="${esc(q.id)}">رفض</button>`;
+        return `<tr><td>${esc(q.church)}</td><td>${esc(q.group)}</td><td>${esc(q.priest)}</td>
+          <td>${esc(q.leaderName)}<br><span class="muted" dir="ltr">${esc(q.leaderPhone)}</span></td>
+          <td>${esc(q.regOfficer)}<br><span class="muted" dir="ltr">${esc(q.regOfficerPhone)}</span></td>
+          <td>${(q.associations || []).map(c => esc(AFF[c] || c)).join(' + ')}</td>
+          <td>${esc(REQ[q.status] || q.status)}</td><td>${act}</td></tr>`;
+      }).join('') + '</tbody></table>';
+    window.REQS = rows;
+  } catch (e) { $('requests').innerHTML = `<p class="muted">${esc(explain(e))}</p>`; }
+}
+$('requests').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-r]'); if (!b) return;
+  const id = b.dataset.id, act = b.dataset.r;
+  if (act === 'create') return openCreate(window.REQS.find(x => x.id === id));
+  try {
+    await api('requestSet', { id, status: act === 'approve' ? 'approved' : 'rejected' });
+    msg('تم.', true); loadRequests();
+  } catch (err) { msg(explain(err), false); }
+});
+
+function openCreate(q) {
+  $('createBox').classList.remove('hidden');
+  $('cRequest').value = q.id;
+  $('cName').value = q.group;
+  $('cSponsorName').value = q.priest ? '' : '';
+  $('cSponsorAddress').value = '';
+  $('cUser').value = ''; $('cPin').value = '';
+  const want = q.associations || [];
+  $('cAffs').innerHTML = '<span class="muted">الجمعية:</span> ' + ['M', 'F', 'Y', 'A'].map(c =>
+    `<label><input type="checkbox" class="cAff" value="${c}" ${want.includes(c) ? 'checked' : ''}> ${esc(AFF[c])}</label>`).join(' ');
+  $('createBox').scrollIntoView({ behavior: 'smooth' });
+}
+$('cCancel').addEventListener('click', () => $('createBox').classList.add('hidden'));
+$('createForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = window.REQS.find(x => x.id === $('cRequest').value);
+  const affs = [...document.querySelectorAll('.cAff:checked')].map(x => x.value);
+  try {
+    const made = await api('wsCreate', { name: $('cName').value.trim(), church: q.church, sponsorType: $('cSponsorType').value,
+      sponsorName: $('cSponsorName').value.trim(), sponsorAddress: $('cSponsorAddress').value.trim(), affiliations: affs,
+      username: $('cUser').value.trim(), pin: $('cPin').value, loginName: $('cName').value.trim() });
+    await api('requestSet', { id: q.id, status: 'created', workspaceId: made.workspaceId });
+    msg('تم إنشاء الفريق.', true); $('createBox').classList.add('hidden'); loadRequests();
+  } catch (err) { msg(explain(err), false); }
+});
+
+/* ---- troops ---- */
+async function loadTroops() {
+  try {
+    const w = await api('platformLoad');
+    const logins = w.logins.filter(l => l.role === 'workspace');
+    if (!w.workspaces.length) { $('troops').innerHTML = '<p class="muted">لا توجد فرق بعد.</p>'; return; }
+    $('troops').innerHTML = `<table><thead><tr><th>الفريق</th><th>الكنيسة</th><th>الهيئة المشرفة</th><th>الجمعية</th><th>المستخدم</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>` +
+      w.workspaces.map(x => {
+        const login = logins.find(l => l.workspaceId === x.id);
+        return `<tr><td>${esc(x.name)}</td><td>${esc(x.church)}</td><td>${esc(x.sponsorType)}: ${esc(x.sponsorName)}<br><span class="muted">${esc(x.sponsorAddress)}</span></td>
+          <td>${(x.affiliations || []).map(c => esc(AFF[c] || c)).join(' + ')}</td><td dir="ltr">${esc(login ? login.username : '')}</td>
+          <td>${x.status === 'active' ? 'فعال' : 'موقوف'}</td>
+          <td><button class="act quiet" data-t="pin" data-u="${esc(login ? login.username : '')}">رقم سرى جديد</button>
+          <button class="act ${x.status === 'active' ? 'warn' : ''}" data-t="${x.status === 'active' ? 'disable' : 'enable'}" data-id="${esc(x.id)}">${x.status === 'active' ? 'إيقاف' : 'تفعيل'}</button></td></tr>`;
+      }).join('') + '</tbody></table>';
+  } catch (e) { $('troops').innerHTML = `<p class="muted">${esc(explain(e))}</p>`; }
+}
+$('troops').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-t]'); if (!b) return;
+  try {
+    if (b.dataset.t === 'pin') {
+      const pin = prompt('الرقم السرى الجديد (6 أرقام على الأقل):'); if (!pin) return;
+      await api('wsResetPin', { username: b.dataset.u, pin });
+    } else {
+      await api('wsSetStatus', { workspaceId: b.dataset.id, disabled: b.dataset.t === 'disable' });
+    }
+    msg('تم.', true); loadTroops();
+  } catch (err) { msg(explain(err), false); }
+});
+$('rebuild').addEventListener('click', async () => {
+  $('rebuildMsg').textContent = 'جاري...';
+  try { const r = await api('rebuildIndex'); $('rebuildMsg').textContent = 'تم: ' + r.batches + ' دفعة.'; }
+  catch (err) { $('rebuildMsg').textContent = explain(err); }
+});
+
+if (token) start().catch(() => { sessionStorage.removeItem('adminToken'); token = ''; });
+</script>
+</body>
+</html>

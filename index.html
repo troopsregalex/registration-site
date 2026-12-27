@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>طلب فريق جديد</title>
+<style>
+  body { font-family: system-ui, "Segoe UI", Tahoma, sans-serif; background: #f5f6f8; color: #1d2433; margin: 0; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.5rem; margin: 0 0 6px; }
+  p.lead { margin: 0 0 20px; color: #4a5366; line-height: 1.7; }
+  form { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  label { display: block; font-weight: 600; margin: 14px 0 6px; }
+  .hint { font-weight: 400; color: #6b7385; font-size: .9rem; }
+  input, select { width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 1rem; border: 1px solid #c9ced9; border-radius: 8px; background: #fff; }
+  fieldset { border: 1px solid #c9ced9; border-radius: 8px; padding: 10px 12px; margin: 14px 0 0; }
+  legend { font-weight: 600; padding: 0 4px; }
+  .check { display: flex; align-items: center; gap: 8px; font-weight: 400; margin: 6px 0; }
+  button { margin-top: 20px; width: 100%; padding: 12px; font-size: 1.05rem; font-weight: 700; color: #fff; background: #1f5c99; border: 0; border-radius: 8px; cursor: pointer; }
+  button:disabled { background: #8aa6c4; cursor: default; }
+  .msg { margin-top: 16px; padding: 12px 14px; border-radius: 8px; line-height: 1.6; display: none; }
+  .msg.ok { background: #e7f5ea; color: #145a24; display: block; }
+  .msg.err { background: #fbe9e9; color: #8a1c1c; display: block; }
+</style>
+</head>
+<body>
+<main>
+  <h1>طلب فريق جديد</h1>
+  <p class="lead">املأ البيانات لطلب فريق كشفي للكنيسة. بعد مراجعة الطلب يرسل المسؤول اسم المستخدم والرقم السرى إلى مسؤول التسجيل.</p>
+
+  <form id="reqForm" novalidate>
+    <label for="section">القطاع</label>
+    <select id="section" required><option value="">اختر القطاع</option></select>
+
+    <label for="church">الكنيسة</label>
+    <select id="church" required disabled><option value="">اختر القطاع أولاً</option></select>
+
+    <label for="group">المجموعة</label>
+    <input id="group" maxlength="120" required autocomplete="off">
+
+    <label for="priest">الأب الكاهن المشرف</label>
+    <input id="priest" maxlength="120" required autocomplete="off">
+
+    <label for="leaderName">قائد المجموعة</label>
+    <input id="leaderName" maxlength="120" required autocomplete="off">
+
+    <label for="leaderPhone">رقم قائد المجموعة</label>
+    <input id="leaderPhone" type="tel" inputmode="tel" required autocomplete="off">
+
+    <label for="regOfficer">مسؤول التسجيل</label>
+    <input id="regOfficer" maxlength="120" required autocomplete="off">
+
+    <label for="regOfficerPhone">رقم مسؤول التسجيل <span class="hint">(يُرسل عليه اسم المستخدم والرقم السرى)</span></label>
+    <input id="regOfficerPhone" type="tel" inputmode="tel" required autocomplete="off">
+
+    <fieldset id="assocs">
+      <legend>الجمعية <span class="hint">(جمعية واحدة، أو مرشدات مع جمعية أخرى)</span></legend>
+      <label class="check"><input type="checkbox" value="M"> بحرية</label>
+      <label class="check"><input type="checkbox" value="F"> مرشدات</label>
+      <label class="check"><input type="checkbox" value="Y"> فتيان</label>
+      <label class="check"><input type="checkbox" value="A"> جوية</label>
+    </fieldset>
+
+    <button type="submit" id="send">إرسال الطلب</button>
+    <div id="msg" class="msg" role="status"></div>
+  </form>
+</main>
+
+<script>
+/* The live platform web app (requests and admin API). */
+const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
+
+const ERRORS = {
+  BAD_CHURCH: 'اختر الكنيسة من القائمة.',
+  BAD_ASSOCIATIONS: 'اختر الجمعية (١ أو ٢).',
+  CHURCH_LIMIT: 'وصلت هذه الكنيسة إلى الحد الأقصى (فريقان).',
+  TOO_MANY: 'تم إرسال طلبات كثيرة. حاول بعد قليل.',
+  NO_CHURCH_LIST: 'قائمة الكنائس غير متاحة الآن. حاول لاحقاً.',
+  BAD_STATE: 'حدث خطأ. حاول مرة أخرى.'
+};
+const $ = id => document.getElementById(id);
+const ARABIC_DIGITS = /[٠-٩]/g;
+
+function errorText(message) {
+  const code = String(message || '').split(':')[0];
+  if (code === 'REQUIRED') return 'أكمل كل الحقول المطلوبة.';
+  if (code === 'TOO_LONG') return 'نص أحد الحقول طويل جداً.';
+  if (code === 'BAD_PHONE') return 'رقم الهاتف غير صحيح (٨ إلى ١٥ رقماً).';
+  return ERRORS[code] || 'حدث خطأ. حاول مرة أخرى.';
+}
+
+/** POST {action, data} as text/plain (no preflight) */
+async function call(action, data) {
+  const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, data: data || {} }) });
+  const out = await res.json();
+  if (out.error) throw new Error(out.error);
+  return out.value;
+}
+
+let options = null;
+async function loadOptions() {
+  try {
+    options = await call('formOptions');
+    const sec = $('section');
+    options.sections.forEach(s => sec.add(new Option(s, s)));
+    sec.addEventListener('change', showChurches);
+  } catch (e) {
+    show(errorText(e.message), false);
+  }
+}
+
+function showChurches() {
+  const chosen = $('section').value, church = $('church');
+  church.innerHTML = '';
+  church.add(new Option('اختر الكنيسة', ''));
+  options.churches.filter(c => c.section === chosen).forEach(c => church.add(new Option(c.church, c.church)));
+  church.disabled = !chosen;
+}
+
+function show(text, ok) {
+  const m = $('msg');
+  m.textContent = text;
+  m.className = 'msg ' + (ok ? 'ok' : 'err');
+}
+
+/* the associations: one, or two only when مرشدات is one of them */
+function associationsOk(codes) { return codes.length <= 1 || (codes.length === 2 && codes.includes('F')); }
+document.querySelectorAll('#assocs input[type=checkbox]').forEach(cb => cb.addEventListener('change', () => {
+  const picked = [...document.querySelectorAll('#assocs input:checked')].map(x => x.value);
+  if (!associationsOk(picked)) {
+    cb.checked = false;
+    show('تختار جمعية واحدة، أو جمعيتين فقط إذا كانت إحداهما مرشدات.', false);
+  } else if ($('msg').classList.contains('err') && $('msg').textContent.startsWith('تختار')) {
+    show('', true); $('msg').className = 'msg';
+  }
+}));
+
+$('reqForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const picked = [...document.querySelectorAll('#assocs input:checked')].map(x => x.value);
+  const data = {
+    section: $('section').value, church: $('church').value,
+    group: $('group').value.trim(), priest: $('priest').value.trim(),
+    leaderName: $('leaderName').value.trim(), leaderPhone: $('leaderPhone').value.trim(),
+    regOfficer: $('regOfficer').value.trim(), regOfficerPhone: $('regOfficerPhone').value.trim(),
+    associations: picked
+  };
+  if (Object.values(data).some(v => v === '' || (Array.isArray(v) && !v.length))) { show(errorText('REQUIRED:all'), false); return; }
+  const btn = $('send'); btn.disabled = true;
+  try {
+    await call('requestSubmit', data);
+    $('reqForm').reset(); $('church').innerHTML = ''; $('church').disabled = true;
+    show('تم استلام الطلب. سيتواصل معكم المسؤول بعد المراجعة.', true);
+  } catch (err) {
+    show(errorText(err.message), false);
+  } finally { btn.disabled = false; }
+});
+
+loadOptions();
+</script>
+</body>
+</html>
