@@ -19,6 +19,9 @@
   .muted { color: #6b7385; }
   .pick { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #fff; border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
   [hidden] { display: none !important; }
+  .ov { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .ov h3 { font-size: .98rem; margin: 0 0 8px; }
+  @media (max-width: 700px) { .ov { grid-template-columns: 1fr; } }
   .pick select { padding: 7px 10px; font-size: 1rem; border: 1px solid #c9ced9; border-radius: 8px; }
   .msg { padding: 12px 14px; border-radius: 8px; background: #fbe9e9; color: #8a1c1c; line-height: 1.7; }
 </style>
@@ -77,7 +80,17 @@ function render() {
     const age = ageAt(m.birth, ref);
     return `<tr><td>${esc(m.name)}</td><td dir="ltr">${esc(m.nid)}</td><td dir="ltr">${esc(m.mobile)}</td><td>${esc(PERSON_G[m.gender] || '')}</td><td>${age == null ? '' : age}</td><td>${esc(stageOf(m.gender, age))}</td><td>${esc(teamName(m.teamId))}</td></tr>`;
   }).join('');
-  document.getElementById('out').innerHTML =
+  /* overview: members per section and stage at this date, and per unit (team) */
+  const stageCount = {};
+  members.forEach(m => { const st = stageOf(m.gender, ageAt(m.birth, ref)) || 'خارج المراحل'; const k = (TEAM_G[m.gender] || '') + ' — ' + st; stageCount[k] = (stageCount[k] || 0) + 1; });
+  const stageRows = Object.keys(stageCount).sort().map(k => `<tr><td>${esc(k)}</td><td>${stageCount[k]}</td></tr>`).join('') || '<tr><td colspan="2" class="muted">لا يوجد</td></tr>';
+  const unitRows = teams.map(t => `<tr><td>${esc(teamName(t.id))}</td><td>${members.filter(m => m.teamId === t.id).length}</td></tr>`).join('');
+  const noUnit = members.filter(m => !teams.some(t => t.id === m.teamId)).length;
+  const overview = `<section><h2>نظرة عامة — ${MONTHS[ref.m - 1]} ${ref.y}</h2><div class="ov">
+    <div><h3>حسب القسم والمرحلة (السن فى هذا التاريخ)</h3><table><thead><tr><th>القسم والمرحلة</th><th>العدد</th></tr></thead><tbody>${stageRows}</tbody></table></div>
+    <div><h3>حسب الوحدة</h3><table><thead><tr><th>الوحدة</th><th>العدد</th></tr></thead><tbody>${unitRows}<tr><td>بدون وحدة</td><td>${noUnit}</td></tr></tbody></table></div>
+    </div><p class="muted" style="margin:10px 0 0">إجمالى الأعضاء: ${members.length}</p></section>`;
+  document.getElementById('out').innerHTML = overview +
     section('الفرق', teams.length, ['النوع', 'المرحلة', 'الوحدة', 'القائد', 'المساعد', 'المساعد الثانى'],
       teams.map(t => `<tr><td>${esc(TEAM_G[t.gender] || '')}</td><td>${esc(t.stage)}</td><td>${esc(t.number)}</td><td>${esc(leaderName(t.leaderId))}</td><td>${esc(leaderName(t.assistantId))}</td><td>${esc(leaderName(t.assistant2Id))}</td></tr>`).join('')) +
     section('القادة', leaders.length, ['الاسم', 'الاسم بالإنجليزية', 'الرقم القومى', 'الموبايل', 'النوع'],
