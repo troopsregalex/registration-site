@@ -299,7 +299,7 @@ async function loadRequests() {
       rows.map(q => {
         let act = '';
         if (q.status === 'new') act = `<button class="act quiet" data-r="edit" data-id="${esc(q.id)}">عرض / تعديل</button><button class="act" data-r="approve" data-id="${esc(q.id)}">موافقة وإنشاء الفريق</button><button class="act warn" data-r="reject" data-id="${esc(q.id)}">رفض</button><button class="act warn" data-r="delete" data-id="${esc(q.id)}" data-name="${esc(q.group)}">حذف</button>`;
-        if (q.status === 'approved') act = `<button class="act" data-r="create" data-id="${esc(q.id)}">إنشاء الفريق</button><button class="act warn" data-r="reject" data-id="${esc(q.id)}">رفض</button>`;
+        if (q.status === 'approved') act = `<button class="act" data-r="create" data-id="${esc(q.id)}">إنشاء الفريق</button><button class="act warn" data-r="reject" data-id="${esc(q.id)}">رفض</button><button class="act warn" data-r="delete" data-id="${esc(q.id)}" data-name="${esc(q.group)}">حذف نهائى</button>`;
         return `<tr><td>${esc(q.church)}${q.churchNew ? ' <span class="badge urgent">كنيسة جديدة: أضفها من تبويب الكنائس</span>' : ''}</td><td>${esc(q.group)}</td><td>${esc(q.priest)}</td>
           <td>${esc(q.leaderName)}<br><span class="muted" dir="ltr">${esc(q.leaderPhone)}</span></td>
           <td>${esc(q.regOfficer)}<br><span class="muted" dir="ltr">${esc(q.regOfficerPhone)}</span>${q.email ? `<br><span class="muted" dir="ltr">${esc(q.email)}</span>` : ''}${q.username ? `<br><span class="muted" dir="ltr">${esc(q.username)}</span>` : ''}</td>
