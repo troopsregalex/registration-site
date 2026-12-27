@@ -86,22 +86,22 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
           <label class="radio"><input type="radio" name="gender" value="M"> ذكر</label>
           <label class="radio"><input type="radio" name="gender" value="F"> أنثى</label>
         </div>
-        <div><label for="nameAr">الاسم بالعربية</label><input id="nameAr" maxlength="120" required autocomplete="name"></div>
-        <div><label for="nameEn">الاسم بالإنجليزية <span class="hint">(مطلوب، بالحروف الإنجليزية)</span></label><input id="nameEn" maxlength="120" dir="ltr" autocomplete="off" required></div>
+        <div><label for="nameAr">الاسم بالعربية</label><input id="nameAr" required autocomplete="name" maxlength="75"></div>
+        <div><label for="nameEn">الاسم بالإنجليزية <span class="hint">(مطلوب، بالحروف الإنجليزية)</span></label><input id="nameEn" dir="ltr" autocomplete="off" required maxlength="75"></div>
         <div><label for="nid">الرقم القومى</label><input id="nid" inputmode="numeric" maxlength="14" required autocomplete="off"></div>
         <div><label for="idIssueDate">تاريخ إصدار البطاقة</label><input id="idIssueDate" type="date"></div>
         <div><label for="birthPlace">محل الميلاد</label><input id="birthPlace" maxlength="120"></div>
-        <div class="full"><label for="address">محل الإقامة (العنوان)</label><input id="address" maxlength="300" autocomplete="street-address"></div>
-        <div><label for="mobile">الموبايل</label><input id="mobile" type="tel" inputmode="tel" required autocomplete="tel"></div>
-        <div><label for="phone">رقم الهاتف <span class="hint">(اختياري)</span></label><input id="phone" type="tel" inputmode="tel"></div>
-        <div class="full"><label for="emailPersonal">البريد الإلكترونى <span class="hint">(اختياري)</span></label><input id="emailPersonal" type="email" maxlength="120" dir="ltr" autocomplete="email"></div>
+        <div class="full"><label for="address">محل الإقامة (العنوان)</label><input id="address" autocomplete="street-address" maxlength="99"></div>
+        <div><label for="mobile">الموبايل</label><input id="mobile" type="tel" inputmode="tel" required autocomplete="tel" maxlength="11"></div>
+        <div><label for="phone">رقم الهاتف <span class="hint">(اختياري)</span></label><input id="phone" type="tel" inputmode="tel" maxlength="11"></div>
+        <div class="full"><label for="emailPersonal">البريد الإلكترونى <span class="hint">(اختياري)</span></label><input id="emailPersonal" type="email" dir="ltr" autocomplete="email" maxlength="75"></div>
       </div>
     </fieldset>
 
     <fieldset>
       <legend>الوظيفة</legend>
       <div class="grid">
-        <div><label for="job">الوظيفة الحالية</label><input id="job" maxlength="120"></div>
+        <div><label for="job">الوظيفة الحالية</label><input id="job" maxlength="51"></div>
         <div><label for="jobSector">القطاع التابع له الوظيفة</label><select id="jobSector"></select></div>
       </div>
     </fieldset>
@@ -109,9 +109,9 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
     <fieldset>
       <legend>المؤهلات</legend>
       <div class="grid">
-        <div><label for="qualification">آخر مؤهل علمى</label><input id="qualification" maxlength="160"></div>
+        <div><label for="qualification">آخر مؤهل علمى</label><input id="qualification" maxlength="46"></div>
         <div><label for="qualDate">تاريخ المؤهل العلمى</label><input id="qualDate" type="date"></div>
-        <div class="full"><label for="gradFrom">جهة التخرج</label><input id="gradFrom" maxlength="160"></div>
+        <div class="full"><label for="gradFrom">جهة التخرج</label><input id="gradFrom" maxlength="21"></div>
         <div><label for="scoutQual">آخر إجازة تأهيل كشفى</label><select id="scoutQual"></select></div>
         <div><label for="scoutQualDate">تاريخ الإجازة</label><input id="scoutQualDate" type="date"></div>
         <div class="full"><label for="scoutQualCert">صورة شهادة الإجازة <span class="hint">(اختياري، JPG أو PNG أو PDF)</span></label>

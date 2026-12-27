@@ -132,10 +132,10 @@
         <h3 style="margin-top:0">إعدادات الفريق (تظهر فى الاستمارة)</h3>
         <form id="teamSetForm" novalidate>
           <div class="grid2">
-            <label>اسم الهيئة / الفريق <input id="sName"></label>
+            <label>اسم الهيئة / الفريق <input id="sName" maxlength="47"></label>
             <label>القطاع التابع له الهيئة <select id="sSector"></select></label>
-            <label>اسم الهيئة المشرفة <input id="sBody"></label>
-            <label>عنوان مقر الفريق بالتفصيل <input id="sHq"></label>
+            <label>اسم الهيئة المشرفة <input id="sBody" maxlength="51"></label>
+            <label>عنوان مقر الفريق بالتفصيل <input id="sHq" maxlength="95"></label>
           </div>
           <button class="act" type="submit">حفظ الإعدادات</button>
           <button class="act quiet" type="button" id="sCancel">إلغاء</button>
@@ -165,11 +165,11 @@
           <input type="hidden" id="mId"><input type="hidden" id="mTeam">
           <div class="grid2">
             <label>الفريق <select id="mTeamSel"></select></label>
-            <label>الاسم <input id="mName" maxlength="120"></label>
+            <label>الاسم <input id="mName" maxlength="56"></label>
             <label>الرقم القومى <input id="mNid" inputmode="numeric" maxlength="14"></label>
             <label>تاريخ الميلاد <input id="mBirth" type="date"></label>
-            <label>الموبايل <input id="mMobile" type="tel" inputmode="tel" maxlength="20"></label>
-            <label>العنوان <input id="mAddress" maxlength="300"></label>
+            <label>الموبايل <input id="mMobile" type="tel" inputmode="tel" maxlength="11"></label>
+            <label>العنوان <input id="mAddress" maxlength="70"></label>
           </div>
           <button class="act" type="submit">حفظ العضو</button>
           <button class="act quiet" type="button" id="mCancel">إلغاء</button>
@@ -897,15 +897,15 @@ function renderLeadersPane() {
   $('leaderEditor').innerHTML = `<h3 style="margin-top:0">${esc(l.nameAr || '(بدون اسم)')}</h3>
     <div class="muted">${info ? `الميلاد ${info.birth} · السن ${ageOf(info)}` : 'الرقم القومى غير صحيح'} · الفرق: ${units.length ? units.map(esc).join('، ') : 'لم يُختر بعد'}</div>
     <div class="grid2">
-      <label>الاسم بالعربية <input data-lk="nameAr" value="${esc(l.nameAr)}"></label>
-      <label>الاسم بالإنجليزية <input data-lk="nameEn" value="${esc(l.nameEn)}" dir="ltr"></label>
+      <label>الاسم بالعربية <input data-lk="nameAr" maxlength="75" value="${esc(l.nameAr)}"></label>
+      <label>الاسم بالإنجليزية <input data-lk="nameEn" maxlength="75" value="${esc(l.nameEn)}" dir="ltr"></label>
       <label>الرقم القومى <input data-lk="nid" class="ltr" value="${esc(l.nid)}" maxlength="14"></label>
-      <label>الموبايل <input data-lk="mobile" class="ltr" value="${esc(l.mobile)}"></label>
-      <label>البريد <input data-lk="emailPersonal" class="ltr" value="${esc(l.emailPersonal)}"></label>
-      <label>العنوان <input data-lk="address" value="${esc(l.address)}"></label>
-      <label>الوظيفة <input data-lk="job" value="${esc(l.job)}"></label>
+      <label>الموبايل <input data-lk="mobile" maxlength="11" class="ltr" value="${esc(l.mobile)}"></label>
+      <label>البريد <input data-lk="emailPersonal" maxlength="75" class="ltr" value="${esc(l.emailPersonal)}"></label>
+      <label>العنوان <input data-lk="address" maxlength="99" value="${esc(l.address)}"></label>
+      <label>الوظيفة <input data-lk="job" maxlength="51" value="${esc(l.job)}"></label>
       <label>القطاع التابع له الوظيفة <select data-lk="jobSector">${listOpts(LEADER_LISTS.sector, l.jobSector || '')}</select></label>
-      <label>آخر مؤهل <input data-lk="qualification" value="${esc(l.qualification)}"></label>
+      <label>آخر مؤهل <input data-lk="qualification" maxlength="46" value="${esc(l.qualification)}"></label>
       <label>آخر إجازة تأهيل كشفى <select data-lk="scoutQual">${listOpts(LEADER_LISTS.scoutQual, l.scoutQual || '')}</select></label>
     </div>
     <div class="muted">المرفقات: ${l.photo && l.photo.fileId ? 'الصورة ✔' : 'الصورة ✖'} · ${l.idFront && l.idFront.fileId ? 'البطاقة (وجه) ✔' : 'البطاقة (وجه) ✖'} · ${l.idBack && l.idBack.fileId ? 'البطاقة (ظهر) ✔' : 'البطاقة (ظهر) ✖'}</div>`;
