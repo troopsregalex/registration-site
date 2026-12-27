@@ -316,16 +316,36 @@ async function loadSponsorChoices() {
     renderSponsors();
   } catch (err) { msg(explain(err), false); }
 }
+let EDITING = null;
 function renderSponsors() {
-  $('sponsorRows').innerHTML = SPONSORS.length ? `<table><thead><tr><th>الاسم</th><th>الحالة</th><th></th></tr></thead><tbody>` +
-    SPONSORS.map(x => `<tr><td>${esc(x.name)}</td><td>${x.status === 'active' ? 'ظاهر' : '<span class="muted">مخفى</span>'}</td>
-      <td><button class="act quiet" type="button" data-sp="${esc(x.id)}" data-st="${x.status === 'active' ? 'disabled' : 'active'}">${x.status === 'active' ? 'إخفاء' : 'إظهار'}</button></td></tr>`).join('') + '</tbody></table>'
-    : '<p class="muted">لا توجد أسماء.</p>';
+  if (!SPONSORS.length) { $('sponsorRows').innerHTML = '<p class="muted">لا توجد أسماء.</p>'; return; }
+  $('sponsorRows').innerHTML = `<table><thead><tr><th>الاسم</th><th>العنوان</th><th>الحالة</th><th></th></tr></thead><tbody>` +
+    SPONSORS.map(x => {
+      if (EDITING === x.id) return `<tr><td><input id="spEditName" value="${esc(x.name)}" maxlength="160"></td>
+        <td><input id="spEditAddr" value="${esc(x.address || '')}" maxlength="300"></td><td></td>
+        <td><button class="act" type="button" data-save="${esc(x.id)}">حفظ</button> <button class="act quiet" type="button" data-cancel="1">إلغاء</button></td></tr>`;
+      return `<tr><td>${esc(x.name)}</td><td class="muted">${esc(x.address || '')}</td>
+        <td>${x.status === 'active' ? 'ظاهر' : '<span class="muted">مخفى</span>'}</td>
+        <td><button class="act quiet" type="button" data-edit="${esc(x.id)}">تعديل</button>
+        <button class="act quiet" type="button" data-sp="${esc(x.id)}" data-st="${x.status === 'active' ? 'disabled' : 'active'}">${x.status === 'active' ? 'إخفاء' : 'إظهار'}</button>
+        <button class="act warn" type="button" data-del="${esc(x.id)}" data-name="${esc(x.name)}">حذف</button></td></tr>`;
+    }).join('') + '</tbody></table>';
 }
 $('sponsorRows').addEventListener('click', async e => {
-  const b = e.target.closest('button[data-sp]'); if (!b) return;
-  try { await api('sponsorSetStatus', { id: b.dataset.sp, status: b.dataset.st }); loadSponsorChoices(); }
-  catch (err) { msg(explain(err), false); }
+  const b = e.target.closest('button'); if (!b) return;
+  try {
+    if (b.dataset.edit) { EDITING = b.dataset.edit; renderSponsors(); return; }
+    if (b.dataset.cancel) { EDITING = null; renderSponsors(); return; }
+    if (b.dataset.save) {
+      await api('sponsorUpdate', { id: b.dataset.save, name: $('spEditName').value.trim(), address: $('spEditAddr').value.trim() });
+      EDITING = null; msg('تم الحفظ.', true); return loadSponsorChoices();
+    }
+    if (b.dataset.del) {
+      if (!confirm('حذف «' + b.dataset.name + '» من القائمة؟ الفرق التى أُنشئت بهذا الاسم تحتفظ به.')) return;
+      await api('sponsorDelete', { id: b.dataset.del }); msg('تم الحذف.', true); return loadSponsorChoices();
+    }
+    if (b.dataset.sp) { await api('sponsorSetStatus', { id: b.dataset.sp, status: b.dataset.st }); return loadSponsorChoices(); }
+  } catch (err) { const m = String(err.message || ''); msg(m === 'DUPLICATE' ? 'هذا الاسم موجود بالفعل.' : explain(err), false); }
 });
 $('sponsorForm').addEventListener('submit', async e => {
   e.preventDefault();
