@@ -75,6 +75,7 @@
       <button data-tab="queue" class="on">الطابور</button>
       <button data-tab="requests">الطلبات</button>
       <button data-tab="troops">الفرق</button>
+      <button data-tab="admins">المشرفون</button>
       <button data-tab="churches">الكنائس</button>
       <button data-tab="links">الروابط</button>
       <button id="refreshAll" type="button" title="تحديث الصفحة الحالية من الخادم">تحديث</button>
@@ -141,6 +142,20 @@
         <label>اسم الكنيسة <input id="chName" required maxlength="200" style="min-width:320px"></label>
         <button class="act" type="submit">إضافة</button>
       </form>
+    </section>
+
+    <section id="tab-admins" class="card hidden">
+      <h2 style="margin-top:0">المشرفون</h2>
+      <p class="muted">المشرف يدخل من صفحة الإدارة. أضف مشرفاً بالاسم والبريد وسيصله رابط لمرة واحدة لاختيار الرقم السرى (صالح 48 ساعة).</p>
+      <div id="admins"></div>
+      <h3>إضافة مشرف</h3>
+      <form id="adminForm" class="row">
+        <label>الاسم <input id="adName" required maxlength="60"></label>
+        <label>اسم المستخدم <input id="adUser" required maxlength="60" dir="ltr" autocomplete="off"></label>
+        <label>البريد الإلكترونى <input id="adEmail" type="email" required maxlength="120" dir="ltr" autocomplete="off" style="min-width:260px"></label>
+        <button class="act" type="submit">إرسال الدعوة</button>
+      </form>
+      <div id="adMsg" class="msg" role="status"></div>
     </section>
 
     <section id="tab-troops" class="card hidden">
@@ -216,7 +231,7 @@ const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspU
 /* the admin actions now on the API (api/src/platform.js); anything else still goes to the Apps Script web app */
 const ADMIN_ON_API = ['platformLoad', 'dashboardQueue', 'batchReview', 'batchFormsFile', 'requestsList', 'requestUpdate', 'requestDelete',
   'requestSet', 'churchesAdmin', 'churchAdd', 'sponsorsList', 'sponsorAdd', 'sponsorUpdate', 'sponsorDelete', 'sponsorSetStatus',
-  'wsCreate', 'wsResetPin', 'wsSetStatus', 'wsUpdate', 'wsDelete', 'wsImportMembers', 'rebuildIndex'];
+  'wsCreate', 'wsResetPin', 'wsSetStatus', 'wsUpdate', 'wsDelete', 'wsImportMembers', 'rebuildIndex', 'adminInvite', 'adminsList'];
 const AFF = { M: 'بحرية', F: 'مرشدات', Y: 'فتيان', A: 'جوية' };
 const STATUS = { submitted: 'مرسلة', approved: 'موافق عليها', stamped: 'مختومة', ready: 'جاهزة للاستلام', picked_up: 'تم الاستلام', registered: 'مسجلة', returned: 'مرتجعة' };
 const REQ = { new: 'جديد', approved: 'موافق عليه', created: 'تم إنشاء الفريق', rejected: 'مرفوض' };
@@ -305,7 +320,7 @@ async function start() {
 document.querySelectorAll('nav button[data-tab]').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
 function show(tab) {
   document.querySelectorAll('nav button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  ['queue', 'requests', 'troops', 'churches', 'links'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== tab));
+  ['queue', 'requests', 'troops', 'churches', 'links', 'admins'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== tab));
   msg('', true);
   if (tab === 'queue') loadQueue();
   if (tab === 'requests') loadRequests();
@@ -397,7 +412,7 @@ $('review').addEventListener('click', async e => {
 });
 $('queueRefresh').addEventListener('click', () => loadQueue());
 /* refresh button in the header: reloads the open tab from the server */
-const TAB_LOADERS = { queue: () => loadQueue(), requests: () => loadRequests(), troops: () => loadTroops(), churches: () => loadChurches() };
+const TAB_LOADERS = { queue: () => loadQueue(), requests: () => loadRequests(), troops: () => loadTroops(), churches: () => loadChurches(), admins: () => loadAdmins() };
 $('refreshAll').addEventListener('click', async () => {
   const tab = (document.querySelector('nav button.on') || {}).dataset || {};
   try { await (TAB_LOADERS[tab.tab] || loadQueue)(); msg('تم التحديث.', true); } catch (e) { msg(explain(e), false); }
@@ -866,3 +881,20 @@ if (token) start().catch(() => { sessionStorage.removeItem('adminToken'); token 
 </script>
 </body>
 </html>
+
+/* ---- system admins: invite by email ---- */
+async function loadAdmins() {
+  const r = await api('adminsList');
+  $('admins').innerHTML = r.admins.length ? `<table><thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>الحالة</th><th>آخر دخول</th></tr></thead><tbody>${r.admins.map(a =>
+    `<tr><td>${esc(a.name)}</td><td dir="ltr">${esc(a.username)}</td><td>${a.pending ? 'فى انتظار الرقم السرى' : 'نشط'}</td><td>${a.lastLogin ? esc(a.lastLogin.slice(0, 16).replace('T', ' ')) : '—'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">لا يوجد مشرفون.</p>';
+}
+$('adminForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('adMsg').textContent = '';
+  try {
+    const r = await api('adminInvite', { name: $('adName').value.trim(), username: $('adUser').value.trim(), email: $('adEmail').value.trim() });
+    const note = r.mailed ? 'تم إرسال الدعوة إلى البريد.' : 'لم تُرسل الرسالة. الرابط: ' + r.link;
+    $('adMsg').className = 'msg ok'; $('adMsg').textContent = 'تمت إضافة ' + r.username + '. ' + note;
+    $('adminForm').reset(); loadAdmins();
+  } catch (err) { $('adMsg').className = 'msg err'; $('adMsg').textContent = explain(err); }
+});
