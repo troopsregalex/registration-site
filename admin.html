@@ -888,9 +888,6 @@ $('rebuild').addEventListener('click', async () => {
 });
 
 if (token) start().catch(() => { sessionStorage.removeItem('adminToken'); token = ''; });
-</script>
-</body>
-</html>
 
 /* ---- system admins: invite by email ---- */
 const MONTH_NAMES_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -923,3 +920,6 @@ $('adminForm').addEventListener('submit', async e => {
     $('adminForm').reset(); loadAdmins();
   } catch (err) { $('adMsg').className = 'msg err'; $('adMsg').textContent = explain(err); }
 });
+</script>
+</body>
+</html>
