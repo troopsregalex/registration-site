@@ -72,6 +72,32 @@
   .brand-text { font-weight: 700; line-height: 1.3; color: #1d2433; }
   .brand-text small { display: block; font-weight: 400; font-size: .8rem; color: #5a6478; }
   header .brand { margin: 0; }
+  .filebox { border: 1px solid #e2e6ee; border-radius: 8px; padding: 8px; min-width: 150px; display: grid; gap: 6px; justify-items: start; }
+  .filebox .thumb img, .filebox .thumb a { display: block; width: 130px; height: 110px; object-fit: cover; border-radius: 6px; background: #f6f7fa; }
+  .filebox .thumb a { display: grid; place-items: center; }
+  .leader-fields { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 12px; }
+  .leader-fields:disabled { opacity: .85; }
+  .bad { color: #b42318; }
+dialog:modal{overscroll-behavior:contain;width:min(720px,96vw);max-height:96vh;border:1px solid #d9dde4;border-radius:12px;padding:1rem}
+dialog::backdrop{background:rgb(0 0 0 / .5);overflow:hidden;overscroll-behavior:contain}
+dialog h1{font-size:1.15rem;margin:0 0 .4rem}
+.cropbox{display:block;width:100%;padding:0;border:0;background:#222;border-radius:8px;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+.cropbox.dragging{cursor:grabbing}
+.cropbox:focus-visible{outline:3px solid #0b5cad;outline-offset:2px}
+.cropbox canvas{display:block;width:100%;height:auto}
+.controls{display:grid;grid-template-columns:auto 1fr;gap:.3rem .8rem;align-items:center;margin:.6rem 0;font-size:.92rem}
+.controls input[type=range]{width:100%;accent-color:#0b5cad}
+.pan{display:inline-grid;grid-template-columns:repeat(3,40px);gap:2px}
+.pan .b{min-height:36px;padding:0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[hidden]{display:none!important}
+#dlgCam{width:min(560px,100vw - 1rem);padding:.8rem}
+.cam-view{position:relative;aspect-ratio:3/4;max-height:68vh;margin-inline:auto;background:#000;border-radius:10px;overflow:hidden}
+.cam-view video{width:100%;height:100%;object-fit:cover;display:block}
+.cam-frame{position:absolute;inset-inline-start:7%;width:86%;top:50%;translate:0 -50%;aspect-ratio:85.6/54;border:3px solid #fff;border-radius:4%/6%;box-shadow:0 0 0 100vmax rgb(0 0 0 / .5);transition:border-color .2s}
+.cam-frame.ok{border-color:#2ecc71}
+.cam-frame.portrait{aspect-ratio:3/4;width:62%;inset-inline-start:19%}
+.cam-frame.doc{aspect-ratio:210/297;width:70%;inset-inline-start:15%}
 </style>
 <link rel="icon" href="assets/logo.png">
 </head>
@@ -132,6 +158,7 @@
               <option value="">كل القادة</option>
               <option value="*">بهم نواقص</option>
             </select>
+            <button class="act" type="button" id="btnAddLeader">+ قائد</button>
             <button class="act quiet" type="button" id="btnExportLeaders">Export Excel</button>
           </div>
         </div>
@@ -139,6 +166,14 @@
           <div id="leaderList" class="leader-list"></div>
           <div id="leaderEditor" class="leader-editor"></div>
         </div>
+        <dialog id="dlgLeaderNew" aria-labelledby="dlgLeaderNewTitle">
+          <form method="dialog" id="formLeaderNew">
+            <h3 id="dlgLeaderNewTitle" style="margin-top:0">إضافة قائد</h3>
+            <label>الرقم القومى <input id="newLeaderNid" name="nid" required inputmode="numeric" maxlength="14" pattern="[23][0-9]{13}" class="ltr" autocomplete="off"></label>
+            <label>الاسم الرباعى بالعربية <input name="name" required maxlength="75" autocomplete="off"></label>
+            <div class="row" style="justify-content:flex-end"><button type="submit" value="cancel" formnovalidate class="act quiet">إلغاء</button><button type="submit" value="ok" class="act">إضافة</button></div>
+          </form>
+        </dialog>
       </div>
       <div class="view hidden" data-view="units" id="paneUnits">
       <div id="sendBar" class="panel"></div>
@@ -233,6 +268,49 @@
 </div>
 
 <script src="xlsx.js"></script>
+<dialog id="dlgCam" aria-labelledby="camTitle">
+  <h1 id="camTitle">تصوير البطاقة</h1>
+  <p class="muted" style="margin:0 0 .5rem" id="camHint" aria-live="polite">ضع البطاقة داخل الإطار على سطح داكن، بإضاءة جيدة وبدون انعكاس.</p>
+  <div class="cam-view" id="camView"><video id="camVideo" playsinline muted autoplay></video><div class="cam-frame" id="camFrame"></div></div>
+  <form method="dialog" class="row" style="justify-content:space-between;margin-top:.6rem">
+    <button class="b" value="cancel">إلغاء</button>
+    <button class="b p" value="shot" id="camShot">📸 التقاط</button>
+  </form>
+</dialog>
+<dialog id="dlgShot" aria-labelledby="shotTitle">
+  <h1 id="shotTitle">صورة البطاقة</h1>
+  <p class="muted" style="margin:0 0 .5rem">تم قص البطاقة على حوافها وتعديلها تلقائياً. تأكد أنها كاملة وواضحة.</p>
+  <img id="shotImg" alt="البطاقة بعد القص" style="width:100%;border-radius:8px;border:1px solid var(--line);display:block">
+  <form method="dialog" class="row" style="justify-content:space-between;margin-top:.6rem;flex-wrap:wrap;gap:.5rem">
+    <span class="row" style="gap:.5rem"><button class="b" value="cancel">إلغاء</button><button class="b" type="button" id="shotFlip">قلب ١٨٠°</button><button class="b" value="manual">قص يدوى</button></span>
+    <button class="b p" value="ok" autofocus>استخدام الصورة</button>
+  </form>
+</dialog>
+<dialog id="dlgCrop" aria-labelledby="cropTitle">
+  <h1 id="cropTitle">قص صورة البطاقة</h1>
+  <p class="muted" style="margin:0 0 .5rem" id="cropAuto" aria-live="polite">اجعل حواف البطاقة على حواف الإطار الأبيض تماماً.</p>
+  <button type="button" class="cropbox" id="cropBox" aria-label="منطقة القص. اسحب لتحريك الصورة، أو استخدم الأسهم للتحريك وعلامتى + و − للتكبير والتصغير."><canvas id="cropCanvas"></canvas></button>
+  <div class="vh" aria-live="polite" id="cropLive"></div>
+  <div class="controls">
+    <label for="cropZoom">تكبير</label><input type="range" id="cropZoom" min="0.5" max="5" step="0.01" value="1">
+    <label for="cropTilt">الميل</label><input type="range" id="cropTilt" min="-15" max="15" step="0.5" value="0">
+    <span>تحريك</span>
+    <div class="row" style="gap:1rem">
+      <div class="pan" role="group" aria-label="تحريك الصورة">
+        <span></span><button class="b" type="button" data-pan="0,-1" aria-label="لأعلى">↑</button><span></span>
+        <button class="b" type="button" data-pan="1,0" aria-label="لليمين">→</button><span></span><button class="b" type="button" data-pan="-1,0" aria-label="لليسار">←</button>
+        <span></span><button class="b" type="button" data-pan="0,1" aria-label="لأسفل">↓</button><span></span>
+      </div>
+      <button class="b" type="button" id="cropRotate">تدوير ٩٠°</button>
+      <button class="b" type="button" id="cropAutoBtn">ضبط تلقائى</button>
+    </div>
+  </div>
+  <form method="dialog" class="row" style="justify-content:flex-end">
+    <button class="b" value="cancel">إلغاء</button>
+    <button class="b p" value="ok" autofocus>استخدام الصورة</button>
+  </form>
+</dialog>
+<script src="card.js"></script>
 <script>
 /* The live platform web app (troop API). */
 const API = 'https://92-242-188-178.sslip.io';
@@ -245,6 +323,7 @@ const ROUTE = {
   teamForms: d => ['GET', '/teams/' + encodeURIComponent(d.teamId) + '/forms'],
   submit: d => ['POST', '/batches', d],
   leaderFile: d => ['POST', '/action/leaderFile', d],
+  leaderFileUpload: d => ['POST', '/action/leaderFileUpload', d],
   proofUpload: d => ['POST', '/action/proofUpload', d],
   batchStep: d => ['POST', '/batches/' + encodeURIComponent(d.id) + '/step', { step: d.step, leaders: d.leaders, proof: d.proof }],
   leaderRequestReview: d => ['POST', '/action/leaderRequestReview', d],
@@ -381,7 +460,7 @@ const ACTIVE_BATCH = ['submitted', 'approved', 'stamped', 'ready', 'picked_up'];
 const BATCH_STATUS = { submitted: 'مرسلة للمراجعة', approved: 'موافق عليها', stamped: 'مختومة', ready: 'جاهزة للاستلام', picked_up: 'تم الاستلام', registered: 'مسجلة', returned: 'مرتجعة' };
 const DASH = { rev: 0, rows: { teams: {}, members: {}, leaders: {}, submissions: {} }, checks: {}, bands: { M: [], F: [] }, gender: 'M' };
 const dashErr = e => { const m = String(e && e.message || e); const t = { TEAM_ERRORS: 'لا يمكن الإرسال: بعض الفرق بها أخطاء. أصلحها أولاً.', ALREADY_SUBMITTED: 'تم إرسال هذه الدفعة من قبل.',
-  TEAM_LOCKED: 'بعض الفرق مرسلة للتسجيل ولا يمكن تعديلها الآن.', NOT_ALLOWED: 'غير مسموح.', BAD_YEAR: 'السنة غير صحيحة (مثال: 2026/2027).' };
+  TEAM_LOCKED: 'بعض الفرق مرسلة للتسجيل ولا يمكن تعديلها الآن.', BAD_NID: 'الرقم القومى مطلوب: 14 رقماً ويبدأ بـ 2 أو 3.', DUP_NID: 'هذا الرقم القومى مسجل لقائد آخر فى الفريق.', BAD_TYPE: 'نوع الملف غير مسموح (JPG أو PNG أو PDF).', TOO_BIG: 'الملف كبير جداً.', BAD_FIELD: 'ملف غير معروف.', NOT_ALLOWED: 'غير مسموح.', BAD_YEAR: 'السنة غير صحيحة (مثال: 2026/2027).' };
   return t[m.split(':')[0]] || explain(e); };
 const rowsOf = t => Object.values(DASH.rows[t]);
 const leadersOf = g => rowsOf('leaders').filter(l => (l.gender || 'M') === g);
@@ -1020,17 +1099,46 @@ $('importBox').addEventListener('click', async e => {
   } catch (err) { msg(dashErr(err), false); }
 });
 
-/* leaders: a list on the side and the editor; a change saves that field at once */
-function leaderIssuesOf(l) {
-  const out = [];
-  if (!String(l.nameAr || '').trim()) out.push('الاسم');
-  if (!nidInfo(l.nid)) out.push('الرقم القومى');
-  if (!digitsOnly(l.mobile)) out.push('الموبايل');
-  if (!l.photo || !l.photo.fileId) out.push('الصورة');
-  if (!l.idFront || !l.idFront.fileId || !l.idBack || !l.idBack.fileId) out.push('البطاقة');
+/* ---------- leaders: list with issues and filter, and the editor (as in the SGWEN portal) ---------- */
+const parseIso = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+const idExpiryOf = l => { const d = parseIso(l.idIssueDate); if (!d) return null; d.setFullYear(d.getFullYear() + 7); return d; };
+const idExpired = l => { const e = idExpiryOf(l); return !!e && e < new Date(); };
+const hasFile = v => !!(v && v.fileId);
+/* what a leader's record is missing: tags in the list, the filter, and the top of the editor */
+const LEADER_ISSUES = [
+  ['nameAr', 'الاسم', l => !String(l.nameAr || '').trim()],
+  ['nid', 'الرقم القومى', l => !nidInfo(l.nid)],
+  ['mobile', 'الموبايل', l => !/^01[0125]\d{8}$/.test(digitsOnly(l.mobile))],
+  ['photo', 'الصورة', l => !hasFile(l.photo)],
+  ['idFront', 'وجه البطاقة', l => !hasFile(l.idFront)],
+  ['idBack', 'ظهر البطاقة', l => !hasFile(l.idBack)],
+  ['idIssueDate', 'تاريخ إصدار البطاقة', l => !parseIso(l.idIssueDate)],
+  ['idExpired', 'بطاقة منتهية', l => idExpired(l)],
+  ['scoutQual', 'المؤهل الكشفى', l => !String(l.scoutQual || '').trim()],
+];
+function leaderIssuesOf(l) { return LEADER_ISSUES.filter(([, , bad]) => bad(l)); }
+/* the leaders of a team that is with the admin cannot be changed until it is returned or registered */
+function lockedLeaderIds() {
+  const out = {}, lt = lockedTeams();
+  rowsOf('teams').forEach(t => { if (lt[t.id]) [t.leaderId, t.assistantId, t.assistant2Id].forEach(id => { if (id) out[id] = true; }); });
   return out;
 }
 let selLeader = null;
+const FILE_CACHE = new Map();
+function fileData(fid) {
+  if (!FILE_CACHE.has(fid)) FILE_CACHE.set(fid, api('leaderFile', { fileId: fid }).then(r => ({ mime: r.mime, b64: r.b64 })).catch(e => { FILE_CACHE.delete(fid); throw e; }));
+  return FILE_CACHE.get(fid);
+}
+/* show every stored file in the editor: photos and scans as images, certificates as links */
+function hydrateFiles(root) {
+  root.querySelectorAll('[data-fid]').forEach(async el => {
+    try {
+      const f = await fileData(el.dataset.fid), url = `data:${f.mime};base64,${f.b64}`;
+      if (el.tagName === 'IMG') el.src = url;
+      else { el.href = url; el.textContent = 'فتح الملف'; el.setAttribute('download', el.dataset.name || 'شهادة'); }
+    } catch { el.textContent = 'تعذر تحميل الملف'; }
+  });
+}
 function unitsOfLeader(id) {
   const g = DASH.gender;
   return rowsOf('teams').filter(t => (t.gender || 'M') === g && [t.leaderId, t.assistantId, t.assistant2Id].includes(id)).map(teamLabelOf);
@@ -1047,46 +1155,220 @@ function listOpts(list, cur) {
 /* the registration numbers of a national ID, newest season first */
 function regsOfNid(nid) { return (DASH.regs || []).filter(r => r.nid === nid); }
 function regTextOf(nid) { return regsOfNid(nid).map(x => x.regNo + ' · ' + x.season).join('، '); }
-function renderLeadersPane() {
-  const g = DASH.gender, q = String($('leaderSearch').value || '').trim().toLowerCase(), iss = $('leaderIssue').value;
-  const all = leadersOf(g);
-  const list = all.filter(l => !q || String(l.nameAr || '').toLowerCase().includes(q) || digitsOnly(l.nid).includes(digitsOnly(q) || '~'))
-    .filter(l => !iss || leaderIssuesOf(l).length)
+
+/* the list (with its filter and tags) and the editor; a save of one field redraws only the list, so the field keeps its focus */
+function renderLeadersPane() { renderLeaderList(); renderLeaderEditorPane(); }
+function renderLeaderList() {
+  const g = DASH.gender, q = String($('leaderSearch').value || '').trim().toLowerCase();
+  const all = leadersOf(g), iss = $('leaderIssue').value;
+  const base = all.filter(l => !q || String(l.nameAr || '').toLowerCase().includes(q) || digitsOnly(l.nid).includes(digitsOnly(q) || '~'));
+  const cnt = k => base.filter(l => k === '*' ? leaderIssuesOf(l).length : LEADER_ISSUES.find(x => x[0] === k)[2](l)).length;
+  $('leaderIssue').innerHTML = `<option value="">كل القادة (${base.length})</option><option value="*"${iss === '*' ? ' selected' : ''}>بهم نواقص (${cnt('*')})</option>` +
+    LEADER_ISSUES.map(([k, lab]) => { const n = cnt(k); return n ? `<option value="${k}"${iss === k ? ' selected' : ''}>— ناقص: ${esc(lab)} (${n})</option>` : ''; }).join('');
+  const list = base.filter(l => !$('leaderIssue').value || ($('leaderIssue').value === '*' ? leaderIssuesOf(l).length : LEADER_ISSUES.find(x => x[0] === $('leaderIssue').value)[2](l)))
     .sort((a, b) => String(a.nameAr || '').localeCompare(String(b.nameAr || ''), 'ar'));
   $('leaderCount').textContent = `(${list.length} من ${all.length})`;
-  $('leaderList').innerHTML = list.map(l => `<button type="button" data-id="${esc(l.id)}" aria-current="${l.id === selLeader}">${esc(l.nameAr || '(بدون اسم)')}
-    ${leaderIssuesOf(l).map(x => `<span class="tag">${esc(x)}</span>`).join('')}
-    ${regsOfNid(l.nid).map(x => `<span class="tag" dir="ltr">${esc(x.regNo)} · ${esc(x.season)}</span>`).join('')}</button>`).join('') || '<p class="muted" style="padding:8px">لا يوجد قادة بعد. يسجلون من صفحة تسجيل القادة وتوافق عليهم من تبويب طلبات القادة.</p>';
+  $('leaderList').innerHTML = list.map(l => `<button type="button" data-id="${esc(l.id)}" aria-current="${l.id === selLeader}"><span>${esc(l.nameAr || '(بدون اسم)')}</span>
+    ${leaderIssuesOf(l).map(([, lab]) => `<span class="tag">${esc(lab)}</span>`).join('')}
+    ${regsOfNid(l.nid).map(x => `<span class="tag" dir="ltr">${esc(x.regNo)} · ${esc(x.season)}</span>`).join('')}</button>`).join('')
+    || '<p class="muted" style="padding:8px">لا يوجد قادة بعد. أضف قائداً بالزر أعلاه، أو يسجلون من صفحة تسجيل القادة وتوافق عليهم من تبويب طلبات القادة.</p>';
+}
+function renderLeaderEditorPane() {
   const l = DASH.rows.leaders[selLeader];
   if (!l) { $('leaderEditor').innerHTML = '<p class="muted">اختر قائداً من القائمة.</p>'; return; }
-  const info = nidInfo(l.nid), units = unitsOfLeader(l.id);
-  $('leaderEditor').innerHTML = `<h3 style="margin-top:0">${esc(l.nameAr || '(بدون اسم)')}</h3>
-    <div class="muted">${info ? `الميلاد ${info.birth} · السن ${ageOf(info)}` : 'الرقم القومى غير صحيح'} · الفرق: ${units.length ? units.map(esc).join('، ') : 'لم يُختر بعد'}</div>
-    <div class="grid2">
-      <label>الاسم بالعربية <input data-lk="nameAr" maxlength="75" value="${esc(l.nameAr)}"></label>
-      <label>الاسم بالإنجليزية <input data-lk="nameEn" maxlength="75" value="${esc(l.nameEn)}" dir="ltr"></label>
-      <label>الرقم القومى <input data-lk="nid" class="ltr" value="${esc(l.nid)}" maxlength="14"></label>
-      <label>الموبايل <input data-lk="mobile" maxlength="11" class="ltr" value="${esc(l.mobile)}"></label>
-      <label>البريد <input data-lk="emailPersonal" maxlength="75" class="ltr" value="${esc(l.emailPersonal)}"></label>
-      <label>العنوان <input data-lk="address" maxlength="99" value="${esc(l.address)}"></label>
-      <label>الوظيفة <input data-lk="job" maxlength="51" value="${esc(l.job)}"></label>
-      <label>القطاع التابع له الوظيفة <select data-lk="jobSector">${listOpts(LEADER_LISTS.sector, l.jobSector || '')}</select></label>
-      <label>آخر مؤهل <input data-lk="qualification" maxlength="46" value="${esc(l.qualification)}"></label>
-      <label>آخر إجازة تأهيل كشفى <select data-lk="scoutQual">${listOpts(LEADER_LISTS.scoutQual, l.scoutQual || '')}</select></label>
-    </div>
-    <div class="muted">المرفقات: ${l.photo && l.photo.fileId ? 'الصورة ✔' : 'الصورة ✖'} · ${l.idFront && l.idFront.fileId ? 'البطاقة (وجه) ✔' : 'البطاقة (وجه) ✖'} · ${l.idBack && l.idBack.fileId ? 'البطاقة (ظهر) ✔' : 'البطاقة (ظهر) ✖'}</div>`;
+  renderLeaderEditor(l);
 }
+const inp = (k, label, v, attrs = '') => `<label>${label}<input data-lk="${k}" value="${esc(v)}" ${attrs}></label>`;
+const sel = (k, label, list, v) => `<label>${label}<select data-lk="${k}">${listOpts(list, v || '')}</select></label>`;
+/* a stored file: the image or a link; a button to replace or remove it */
+function fileBlock(l, key, label, fileField) {
+  const f = l[key], has = hasFile(f), isImg = has && /^image\//.test(f.mime || '');
+  return `<div class="filebox"><b>${label}</b>
+    <div class="thumb">${has ? (isImg ? `<img data-fid="${esc(f.fileId)}" alt="${esc(label)}">` : `<a data-fid="${esc(f.fileId)}" data-name="${esc(label)}" href="#">…</a>`) : '<span class="muted">لا يوجد</span>'}</div>
+    ${CAM_FIELDS.includes(fileField) ? `<button type="button" class="act quiet sm" data-camshot="${fileField}">📷 تصوير</button>` : ''}
+    <label class="act quiet sm">${has ? 'تغيير' : 'رفع'} <input type="file" accept="${fileField === 'photo' ? 'image/*' : 'image/*,application/pdf'}" data-file="${fileField}" class="vh"></label>
+    ${has ? `<button type="button" class="act quiet sm" data-del="${fileField}">حذف</button>` : ''}</div>`;
+}
+function renderLeaderEditor(l) {
+  const info = nidInfo(l.nid), units = unitsOfLeader(l.id), locked = !!lockedLeaderIds()[l.id];
+  const issues = leaderIssuesOf(l);
+  const oq = Array.isArray(l.oldQuals) ? l.oldQuals : [];
+  const exp = idExpiryOf(l);
+  const expTxt = exp ? (exp < new Date() ? `<span class="bad">انتهت البطاقة فى ${esc(fmtIso(exp))}</span>` : `تنتهى البطاقة فى ${esc(fmtIso(exp))}`) : 'البطاقة صالحة ٧ سنوات من تاريخ الإصدار';
+  $('leaderEditor').innerHTML = `<fieldset ${locked ? 'disabled' : ''} class="leader-fields">
+    <div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(l.nameAr || '(بدون اسم)')}</h3>
+      <span class="muted">${info ? `الميلاد ${esc(info.birth)} · السن ${ageOf(info)} · ${info.male ? 'ذكر' : 'أنثى'}` : 'الرقم القومى غير صحيح'}</span></div>
+    ${locked ? '<p class="msg err" role="status">هذا القائد فى فريق مرسل للتسجيل — لا يمكن تعديله الآن.</p>' : ''}
+    <div class="muted">الفرق: ${units.length ? units.map(esc).join('، ') : 'لم يُختر بعد'}</div>
+    <ul class="msgs">${issues.length ? `<li class="w">ناقص: ${issues.map(([, lab]) => esc(lab)).join('، ')}</li>` : '<li class="i">البيانات مكتملة ✓</li>'}</ul>
+    <div class="row" style="align-items:flex-start;gap:1rem">
+      ${fileBlock(l, 'photo', 'الصورة الشخصية', 'photo')}
+      ${fileBlock(l, 'idFront', 'البطاقة — الوجه', 'idFront')}
+      ${fileBlock(l, 'idBack', 'البطاقة — الظهر', 'idBack')}
+    </div>
+    <h4>البيانات الشخصية</h4>
+    <div class="grid2">
+      ${inp('nameAr', 'الاسم الرباعى بالعربية', l.nameAr, 'maxlength="75" required')}
+      ${inp('nameEn', 'الاسم بالإنجليزية', l.nameEn, 'maxlength="75" dir="ltr"')}
+      ${inp('nid', 'الرقم القومى', l.nid, 'class="ltr" maxlength="14" inputmode="numeric" required')}
+      <label>تاريخ إصدار البطاقة <input type="date" data-lk="idIssueDate" value="${esc(l.idIssueDate)}"> <span class="muted">${expTxt}</span></label>
+      ${inp('birthPlace', 'محل الميلاد', l.birthPlace, 'maxlength="50"')}
+      ${inp('address', 'محل الإقامة', l.address, 'maxlength="99"')}
+      ${inp('job', 'الوظيفة الحالية', l.job, 'maxlength="51"')}
+      ${sel('jobSector', 'القطاع التابع له الوظيفة', LEADER_LISTS.sector, l.jobSector)}
+      ${inp('phone', 'التليفون', l.phone, 'class="ltr" inputmode="tel" maxlength="11"')}
+      ${inp('mobile', 'الموبايل', l.mobile, 'class="ltr" inputmode="tel" maxlength="11" pattern="01[0-9]{9}"')}
+      ${inp('qualification', 'المؤهل العلمى', l.qualification, 'maxlength="46"')}
+      <label>تاريخ المؤهل <input type="date" data-lk="qualDate" value="${esc(l.qualDate)}"></label>
+      ${inp('gradFrom', 'جهة التخرج', l.gradFrom, 'maxlength="60"')}
+      ${inp('emailPersonal', 'البريد الشخصى', l.emailPersonal, 'type="email" class="ltr" maxlength="75"')}
+      ${inp('emailScout', 'البريد الكشفى', l.emailScout, 'type="email" class="ltr" maxlength="75"')}
+      ${inp('unifiedNo', 'الرقم الكشفى الموحد (اختياري)', l.unifiedNo, 'class="ltr" inputmode="numeric"')}
+    </div>
+    <h4>البيانات الكشفية</h4>
+    <div class="grid2">
+      ${sel('scoutQual', 'آخر إجازة تأهيل كشفى', LEADER_LISTS.scoutQual, l.scoutQual)}
+      <label>تاريخ إصدار المؤهل <input type="date" data-lk="scoutQualDate" value="${esc(l.scoutQualDate)}"></label>
+      ${inp('troop', 'الفرقة الكشفية التابع لها', l.troop, 'maxlength="75"')}
+      ${inp('body', 'الهيئة المشرفة', l.body, 'maxlength="99"')}
+    </div>
+    <div class="row" style="align-items:flex-start;gap:1rem">${fileBlock(l, 'scoutQualCert', 'شهادة آخر مؤهل', 'scoutQualCert')}</div>
+    <h4>مؤهلات سابقة</h4>
+    ${oq.length ? `<table><thead><tr><th>المؤهل</th><th>تاريخ الإصدار</th><th>الشهادة</th><th></th></tr></thead><tbody>
+      ${oq.map((q, i) => `<tr data-oq="${i}"><td><select data-oqk="qual">${listOpts(LEADER_LISTS.scoutQual, q.qual || '')}</select></td>
+        <td><input type="date" data-oqk="date" value="${esc(q.date || '')}"></td>
+        <td>${hasFile(q.cert) ? `<a data-fid="${esc(q.cert.fileId)}" data-name="شهادة سابقة" href="#">…</a>` : '<span class="muted">لا توجد</span>'}
+          <label class="act quiet sm">رفع <input type="file" accept="image/*,application/pdf" data-oqfile="${i}" class="vh"></label></td>
+        <td><button type="button" class="act warn sm" data-oqdel="${i}" aria-label="حذف المؤهل">✕</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted">لا توجد.</p>'}
+    <button type="button" class="act quiet sm" data-addoq="1">+ إضافة مؤهل سابق</button>
+    <h4>سجل التسجيل</h4>
+    ${regsOfNid(l.nid).length ? `<table><thead><tr><th>الموسم</th><th>رقم القيد</th></tr></thead><tbody>${regsOfNid(l.nid).map(x => `<tr><td dir="ltr">${esc(x.season)}</td><td dir="ltr">${esc(x.regNo)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">لا يوجد تسجيل بعد.</p>'}
+    <label>ملاحظات داخلية (لا تظهر فى الاستمارة)<textarea data-lk="notes" maxlength="500">${esc(l.notes)}</textarea></label>
+    </fieldset>`;
+  hydrateFiles($('leaderEditor'));
+}
+function fmtIso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+
 $('leaderList').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (!b) return; selLeader = b.dataset.id; renderLeadersPane(); });
 ['leaderSearch', 'leaderIssue'].forEach(id => $(id).addEventListener('input', renderLeadersPane));
+
+/* save one field (or a whole list) at once; the server checks the national ID and that it is not used twice */
+async function saveLeader(set) {
+  try {
+    const r = await api('sync', { changes: [{ t: 'leaders', id: selLeader, set }], since: DASH.rev });
+    DASH.rev = r.rev; applyRows(r.rows || []);
+    if (r.refused) throw new Error('TEAM_LOCKED');
+    renderLeaderList(); msg('تم الحفظ.', true);
+  } catch (err) { msg(dashErr(err), false); renderLeadersPane(); }
+}
+/* photos are made smaller before upload (about 1600 px, JPEG): a phone photo is several MB */
+async function shrinkImage(file) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  return new Promise((resolve, reject) => c.toBlob(b => (b ? resolve(b) : reject(new Error('BAD_TYPE'))), 'image/jpeg', 0.85));
+}
+/* the same preparation as the leader form (card.js): an ID card is found and straightened, the photo is flattened */
+async function prepLeaderFile(field, file) {
+  if (!/^image\//.test(file.type)) {
+    if (field === 'photo' || file.type !== 'application/pdf') throw new Error('BAD_TYPE');
+    return file;
+  }
+  if (field === 'photo') return CardKit.photoFromFile(file);
+  if (field === 'idFront' || field === 'idBack') return CardKit.cardFrom(file);
+  return shrinkImage(file);
+}
+/* upload a prepared file for the selected leader; returns the reference to save with the record (null if cancelled) */
+async function uploadLeaderFile(field, blob) {
+  if (!blob) return null;
+  if (blob.size > 2900000) throw new Error('TOO_BIG');
+  const up = await api('leaderFileUpload', { field, mime: blob.type, b64: await readB64File(blob) });
+  return { fileId: up.fileId, mime: up.mime };
+}
+const LEADER_FILE_KEYS = ['photo', 'idFront', 'idBack', 'scoutQualCert'];
+const CAM_FIELDS = ['photo', 'idFront', 'idBack'];
 $('leaderEditor').addEventListener('change', async e => {
-  const el = e.target;
-  const k = el.dataset.lk; if (!k || !selLeader) return;
-  let v = el.value.trim();
-  if (k === 'nameAr' && !v) { msg('الاسم بالعربية مطلوب.', false); renderLeadersPane(); return; }
-  if (k === 'nid' && v && !/^[23]\d{13}$/.test(v)) { msg('الرقم القومى 14 رقماً ويبدأ بـ 2 أو 3.', false); renderLeadersPane(); return; }
-  if (k === 'mobile') v = digitsOnly(v);
-  try { await dashSave([{ t: 'leaders', id: selLeader, set: { [k]: v } }]); msg('تم الحفظ.', true); }
-  catch (err) { msg(dashErr(err), false); renderLeadersPane(); }
+  const el = e.target, L = selLeader && DASH.rows.leaders[selLeader]; if (!L) return;
+  if (el.dataset.lk) {
+    const k = el.dataset.lk; let v = el.value.trim();
+    if (k === 'nameAr' && !v) { msg('الاسم بالعربية مطلوب.', false); el.value = L.nameAr || ''; return; }
+    if (k === 'nid' && !/^[23]\d{13}$/.test(digitsOnly(v))) { msg('الرقم القومى 14 رقماً ويبدأ بـ 2 أو 3.', false); el.value = L.nid || ''; return; }
+    if (k === 'nid' || k === 'mobile' || k === 'phone') v = digitsOnly(v);
+    if (String(L[k] == null ? '' : L[k]) === v) return; // unchanged: nothing to save
+    return saveLeader({ [k]: v });
+  }
+  if (el.dataset.oqk) {
+    const arr = (L.oldQuals || []).map(x => Object.assign({}, x));
+    arr[+el.closest('tr').dataset.oq][el.dataset.oqk] = el.value;
+    return saveLeader({ oldQuals: arr });
+  }
+  if (el.dataset.file && LEADER_FILE_KEYS.includes(el.dataset.file)) {
+    const f = el.files[0]; el.value = ''; if (!f) return;
+    try { const ref = await uploadLeaderFile(el.dataset.file, await prepLeaderFile(el.dataset.file, f)); if (ref) await saveLeader({ [el.dataset.file]: ref }); }
+    catch (err) { msg(dashErr(err), false); }
+    return;
+  }
+  if (el.dataset.oqfile != null) {
+    const f = el.files[0]; el.value = ''; if (!f) return;
+    try {
+      const ref = await uploadLeaderFile('oldQualCert', await prepLeaderFile('oldQualCert', f));
+      if (!ref) return;
+      const arr = (L.oldQuals || []).map(x => Object.assign({}, x));
+      arr[+el.dataset.oqfile].cert = ref;
+      await saveLeader({ oldQuals: arr });
+    } catch (err) { msg(dashErr(err), false); }
+  }
+});
+$('leaderEditor').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b || !selLeader) return;
+  const L = DASH.rows.leaders[selLeader]; if (!L) return;
+  if (b.dataset.camshot) {
+    const field = b.dataset.camshot, shape = field === 'photo' ? 'portrait' : 'card';
+    const fallback = $('leaderEditor').querySelector(`input[data-file="${field}"]`);
+    if (!navigator.mediaDevices?.getUserMedia) { fallback.click(); return; }
+    $('camTitle').textContent = field === 'photo' ? 'تصوير الصورة الشخصية' : 'تصوير البطاقة';
+    let got;
+    try { got = await CardKit.cameraShot(shape); }
+    catch (err) { if ($('dlgCam').open) $('dlgCam').close(); fallback.click(); return; }
+    if (!got) return;
+    try {
+      msg('جاري تجهيز الصورة...', true);
+      const blob = shape === 'card' ? await CardKit.cardFrom(got.bmp, got.hint) : await CardKit.cropToBlob(got.bmp, got.hint, 900);
+      const ref = await uploadLeaderFile(field, blob);
+      if (ref) await saveLeader({ [field]: ref });
+    } catch (err) { msg(dashErr(err), false); }
+    return;
+  }
+  if (b.dataset.del && LEADER_FILE_KEYS.includes(b.dataset.del)) {
+    if (confirm('حذف هذا الملف؟')) saveLeader({ [b.dataset.del]: null });
+    return;
+  }
+  if (b.dataset.addoq) { saveLeader({ oldQuals: (L.oldQuals || []).concat([{ qual: '', date: '', cert: null }]) }); return; }
+  if (b.dataset.oqdel != null) {
+    if (!confirm('حذف هذا المؤهل السابق؟')) return;
+    saveLeader({ oldQuals: (L.oldQuals || []).filter((_, i) => i !== +b.dataset.oqdel) });
+  }
+});
+
+/* add a leader by national ID and name; a leader already in the troop is opened instead */
+const dlgLN = $('dlgLeaderNew'), formLN = $('formLeaderNew');
+$('btnAddLeader').addEventListener('click', () => { formLN.reset(); dlgLN.showModal(); $('newLeaderNid').focus(); });
+formLN.addEventListener('submit', async e => {
+  if (e.submitter && e.submitter.value === 'cancel') return;
+  e.preventDefault();
+  const f = formLN.elements, nid = digitsOnly(f.nid.value), name = String(f.name.value || '').trim();
+  if (!/^[23]\d{13}$/.test(nid)) { msg('الرقم القومى 14 رقماً ويبدأ بـ 2 أو 3.', false); return; }
+  if (!name) { msg('الاسم بالعربية مطلوب.', false); return; }
+  const existing = rowsOf('leaders').find(l => digitsOnly(l.nid) === nid);
+  dlgLN.close();
+  if (existing) { selLeader = existing.id; msg('القائد موجود بالفعل فى الفريق.', true); renderLeadersPane(); return; }
+  const id = crypto.randomUUID();
+  try { await dashSave([{ t: 'leaders', id, set: { nameAr: name, nid, gender: DASH.gender } }]); selLeader = id; msg('تمت إضافة القائد.', true); }
+  catch (err) { msg(dashErr(err), false); }
+  renderLeadersPane();
 });
 $('btnExportLeaders').addEventListener('click', async () => {
   const g = DASH.gender;

@@ -266,7 +266,7 @@
 const API = 'https://92-242-188-178.sslip.io';
 const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
 /* the admin actions now on the API (api/src/platform.js); anything else still goes to the Apps Script web app */
-const ADMIN_ON_API = ['resetList', 'resetSend', 'troopLoginCreate', 'platformLoad', 'dashboardQueue', 'batchReview', 'batchFormsFile', 'requestsList', 'requestUpdate', 'requestDelete',
+const ADMIN_ON_API = ['batchIdSheetList', 'batchIdFile', 'resetList', 'resetSend', 'troopLoginCreate', 'platformLoad', 'dashboardQueue', 'batchReview', 'batchFormsFile', 'requestsList', 'requestUpdate', 'requestDelete',
   'requestSet', 'churchesAdmin', 'churchAdd', 'sponsorsList', 'sponsorAdd', 'sponsorUpdate', 'sponsorDelete', 'sponsorSetStatus',
   'wsCreate', 'wsResetPin', 'wsSetStatus', 'wsUpdate', 'wsDelete', 'wsImportMembers', 'rebuildIndex', 'adminInvite', 'adminsList', 'regPeriodGet', 'regPeriodSet', 'teamsDirectory', 'leaderRegistrations', 'rulesGet', 'rulesSet'];
 const AFF = { M: 'بحرية', F: 'مرشدات', Y: 'فتيان', A: 'جوية' };
@@ -402,6 +402,79 @@ async function sendForms(ws, id) {
     await loadQueue();
   } catch (e) { msg(explain(e), false); }
 }
+/* ---- the ID sheet for printing: every leader of the request, front and back of the ID card, 4 per A4 page
+   (front on the right, back on the left, as in the registration template). Built here, in the browser. ---- */
+const b64Bytes = b64 => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+const bytesB64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const MM = 200 / 25.4; // the sheet is drawn at 200 dpi
+const IDS = { colTw: 5613, rowTw: 3798, mTopTw: 255, imgMaxW: 93.5, imgMaxH: 63 }; // twips and mm, from the registration template
+const twMM = tw => tw / 1440 * 25.4;
+async function imageOf(ref) {
+  if (!ref || !ref.b64) return null;
+  try { return await createImageBitmap(new Blob([b64Bytes(ref.b64)], { type: ref.mime || 'image/jpeg' })); } catch { return null; }
+}
+async function buildIdSheet(entries) {
+  const W = Math.round(210 * MM), H = Math.round(297 * MM), cw = twMM(IDS.colTw) * MM, ch = twMM(IDS.rowTw) * MM;
+  const x0 = (W - 2 * cw) / 2, y0 = twMM(IDS.mTopTw) * MM + 2 * MM, pages = [];
+  const triple = (g, x1, y1, x2, y2) => { // thin-thick-thin line like the template's borders
+    const v = x1 === x2, d = 0.55 * MM;
+    for (const [o, w] of [[-d, 0.25 * MM], [0, 0.6 * MM], [d, 0.25 * MM]]) { g.lineWidth = w; g.beginPath(); g.moveTo(x1 + (v ? o : 0), y1 + (v ? 0 : o)); g.lineTo(x2 + (v ? o : 0), y2 + (v ? 0 : o)); g.stroke(); }
+  };
+  for (let p = 0; p < entries.length; p += 4) {
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.textAlign = 'center'; g.textBaseline = 'middle';
+    const n = Math.min(4, entries.length - p);
+    for (let i = 0; i < n; i++) {
+      const e = entries[p + i], y = y0 + i * ch;
+      for (const [ref, x, missing] of [[e.front, x0 + cw, 'لا توجد صورة الوجه'], [e.back, x0, 'لا توجد صورة الظهر']]) {
+        const bmp = await imageOf(ref);
+        if (bmp) { const sc = Math.min(IDS.imgMaxW * MM / bmp.width, IDS.imgMaxH * MM / bmp.height), w = bmp.width * sc, h = bmp.height * sc; g.drawImage(bmp, x + (cw - w) / 2, y + (ch - h) / 2, w, h); bmp.close(); }
+        else { g.fillStyle = '#999'; g.font = `${3.5 * MM}px sans-serif`; g.fillText(missing, x + cw / 2, y + ch / 2); }
+      }
+    }
+    g.strokeStyle = '#000';
+    for (let i = 0; i <= n; i++) triple(g, x0, y0 + i * ch, x0 + 2 * cw, y0 + i * ch);
+    for (let j = 0; j <= 2; j++) triple(g, x0 + j * cw, y0, x0 + j * cw, y0 + n * ch);
+    pages.push(new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9))).arrayBuffer()));
+  }
+  return jpegPagesPdf(pages, W, H, 595.28, 841.89);
+}
+async function downloadIdSheet(ws, id) {
+  try {
+    const { leaders } = await api('batchIdSheetList', { workspaceId: ws, submissionId: id });
+    if (!leaders.length) { msg('لا يوجد قادة فى هذه الدفعة.', false); return; }
+    const cache = new Map(), fetchRef = ref => {
+      if (!ref) return Promise.resolve(null);
+      if (!cache.has(ref.fileId)) cache.set(ref.fileId, api('batchIdFile', { workspaceId: ws, submissionId: id, fileId: ref.fileId }).catch(() => null));
+      return cache.get(ref.fileId);
+    };
+    const entries = [];
+    for (const l of leaders) entries.push({ l, front: await fetchRef(l.idFront), back: await fetchRef(l.idBack) });
+    const pdf = await buildIdSheet(entries);
+    saveB64(bytesB64(pdf), 'بطاقات-القادة-' + id.slice(0, 8) + '.pdf', 'application/pdf');
+    msg('تم إنشاء ملف بطاقات القادة.', true);
+  } catch (err) { msg(explain(err), false); }
+}
+function jpegPagesPdf(jpgs, pw, ph, PW = 841.89, PH = 595.28) {
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const add = x => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const obj = (n, body, stream) => { offs[n] = len; add(`${n} 0 obj\n${body}\n`); if (stream) { add("stream\n"); add(stream); add("\nendstream\n"); } add("endobj\n"); };
+  const n = jpgs.length, kids = jpgs.map((_, i) => `${3 + i * 3} 0 R`).join(" ");
+  add("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+  obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${n} >>`);
+  jpgs.forEach((j, i) => {
+    const pg = 3 + i * 3, im = pg + 1, ct = pg + 2, content = enc.encode(`q ${PW} 0 0 ${PH} 0 0 cm /Im0 Do Q`);
+    obj(pg, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${ct} 0 R >>`);
+    obj(im, `<< /Type /XObject /Subtype /Image /Width ${pw} /Height ${ph} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${j.length} >>`, j);
+    obj(ct, `<< /Length ${content.length} >>`, content);
+  });
+  const total = 3 + n * 3, xref = len;
+  add(`xref\n0 ${total}\n0000000000 65535 f \n` + Array.from({ length: total - 1 }, (_, i) => String(offs[i + 1]).padStart(10, "0") + " 00000 n \n").join(""));
+  add(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  const out = new Uint8Array(len); let o = 0; for (const b of parts) { out.set(b, o); o += b.length; } return out;
+}
+
 async function downloadForms(ws, id) {
   try {
     const f = await api('batchFormsFile', { workspaceId: ws, submissionId: id });
@@ -429,7 +502,7 @@ async function openReview(ws, id, status) {
       t.members.map(m => `<tr><td>${esc(m.name)}</td><td dir="ltr">${esc(m.nid)}</td><td dir="ltr">${esc(m.mobile)}</td></tr>`).join('') +
       '</tbody></table></div>').join('');
     const approve = status === 'submitted' ? '<button class="act" type="button" data-act="approveReview">موافقة وإنشاء الاستمارات</button>' : '';
-    const dl = r.forms ? '<button class="act quiet" type="button" data-act="dlReview">تنزيل الاستمارات (docx)</button>' : '';
+    const dl = r.forms ? '<button class="act quiet" type="button" data-act="dlReview">تنزيل الاستمارات (docx)</button> <button class="act quiet" type="button" data-act="idSheet">طباعة بطاقات القادة (PDF)</button>' : '';
     const send = r.forms && !r.forms.sent ? '<button class="act" type="button" data-act="sendReview">إرسال للفريق</button>' : r.forms && r.forms.sent ? '<span class="badge">مرسلة للفريق</span>' : '';
     panel.innerHTML = `<h2 style="margin-top:0">مراجعة الدفعة — ${esc(AFF[r.gender] || r.gender)} ${esc(r.regYear)}</h2>
       <p class="muted">اسم الفريق: ${esc(tf.teamName || '—')} · القطاع: ${esc(tf.sector || '—')} · الهيئة: ${esc(tf.body || '—')} · المقر: ${esc(tf.hq || '—')}</p>
@@ -442,6 +515,7 @@ $('review').addEventListener('click', async e => {
   const panel = $('review'), ws = panel.dataset.ws, id = panel.dataset.id;
   if (b.dataset.act === 'closeReview') { panel.classList.add('hidden'); return; }
   if (b.dataset.act === 'dlReview') { downloadForms(ws, id); return; }
+  if (b.dataset.act === 'idSheet') { b.disabled = true; try { await downloadIdSheet(ws, id); } finally { b.disabled = false; } return; }
   if (b.dataset.act === 'sendReview') { await sendForms(ws, id); await openReview(ws, id, 'approved'); return; }
   if (b.dataset.act === 'approveReview') {
     try {
