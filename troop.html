@@ -107,6 +107,7 @@
     <div class="regbar" id="regBar" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:8px 14px;background:#fff;border-bottom:1px solid #e5e8ee">
       <label>شهر التسجيل <select id="regMonth" aria-label="شهر التسجيل"></select></label>
       <label>سنة التسجيل <select id="regYear" aria-label="سنة التسجيل"></select></label>
+      <span id="regInfo" class="muted"></span>
       <span class="muted">السن يُحسب فى هذا التاريخ فى كل الشاشات</span>
     </div>
     <div id="msg" class="msg" role="status"></div>
@@ -257,7 +258,7 @@ function msg(text, ok, where) { const m = $(where || 'msg'); m.textContent = tex
 function explain(e) {
   const m = String(e && e.message || e), code = m.split(':')[0];
   const table = { NO_SESSION: 'انتهت الجلسة. سجل الدخول مرة أخرى.', BAD_LOGIN: 'اسم المستخدم أو الرقم السرى غير صحيح.',
-    BAD_STATE: 'تمت مراجعة هذا الطلب من قبل.', NOT_ALLOWED: 'غير مسموح.', NOT_FOUND: 'الطلب غير موجود.' };
+    BAD_STATE: 'تمت مراجعة هذا الطلب من قبل.', REG_CLOSED: 'انتهت فترة الإرسال.', NO_MONTHS: 'اختر شهراً واحداً على الأقل.', BAD_DEADLINE: 'تاريخ الموعد غير صحيح.', NOT_ALLOWED: 'غير مسموح.', NOT_FOUND: 'الطلب غير موجود.' };
   if (code.startsWith('LOCKED')) return 'الحساب مقفل بسبب محاولات خاطئة. حاول بعد ' + (m.split(':')[1] || '15') + ' دقيقة.';
   return table[code] || 'حدث خطأ. حاول مرة أخرى.';
 }
@@ -302,6 +303,7 @@ $('refreshAll').addEventListener('click', async () => {
 });
 
 async function start() {
+  await loadRegPeriod();
   const r = await api('load');
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   $('troopName').textContent = r.me.workspace || 'الفريق';
@@ -664,7 +666,15 @@ function nidInfo(n) {
 /* age at 1 June of the next registration: year and month only, as in the reference app */
 const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 /* the month a member's age is counted to: the next occurrence of the chosen month (June by default) */
-function regMonth() { const v = +(localStorage.getItem('regMonth') || 6); return v >= 1 && v <= 12 ? v : 6; }
+/* the registration period set by the admin: the months a troop may choose, and the last date to send */
+let REG_PERIOD = { months: [6], deadline: '', open: true };
+async function loadRegPeriod() {
+  try { REG_PERIOD = await (await fetch(API + '/public/regPeriod')).json(); } catch (e) { /* keep the last one */ }
+}
+function regMonth() {
+  const v = +(localStorage.getItem('regMonth') || 0);
+  return REG_PERIOD.months.includes(v) ? v : REG_PERIOD.months[0];
+}
 /* the registration year: the one picked, or the year of the next chosen month */
 function regYearPicked() { const v = +(localStorage.getItem('regYear') || 0); return v >= 2000 && v <= 2100 ? v : 0; }
 function regRef() { const now = new Date(), m = regMonth(), y = regYearPicked() || ((now.getMonth() + 1 < m) ? now.getFullYear() : now.getFullYear() + 1); return { y, m }; }
@@ -672,7 +682,8 @@ function fillRegMonth() {
   const sel = $('regMonth'), cur = regMonth(), r = regRef();
   const ys = $('regYear'), y0 = new Date().getFullYear();
   ys.innerHTML = [y0 - 1, y0, y0 + 1, y0 + 2].map(y => `<option value="${y}"${y === r.y ? ' selected' : ''}>${y}</option>`).join('');
-  sel.innerHTML = MONTHS_AR.map((n, i) => `<option value="${i + 1}"${i + 1 === cur ? ' selected' : ''}>${n}</option>`).join('');
+  sel.innerHTML = REG_PERIOD.months.map(m => `<option value="${m}"${m === cur ? ' selected' : ''}>${MONTHS_AR[m - 1]}</option>`).join('');
+  $('regInfo').textContent = REG_PERIOD.open ? (REG_PERIOD.deadline ? 'آخر موعد للإرسال: ' + REG_PERIOD.deadline : '') : 'انتهت فترة الإرسال' + (REG_PERIOD.deadline ? ' (' + REG_PERIOD.deadline + ')' : '');
   sel.title = `السن محسوب فى ${MONTHS_AR[cur - 1]} ${r.y}`;
 }
 /* the ages on every screen follow the month and year picked */
@@ -1005,6 +1016,7 @@ $('sendBar').addEventListener('click', async e => {
   if (!e.target.closest('#btnSend')) return;
   const regYear = $('sendYear').value.trim(), g = DASH.gender, teamIds = sendTeamIds(g);
   if (!teamIds.length) { msg('اختر فريقاً واحداً على الأقل للإرسال.', false); return; }
+  if (!REG_PERIOD.open) { msg('انتهت فترة الإرسال' + (REG_PERIOD.deadline ? ' فى ' + REG_PERIOD.deadline : '') + '.', false); return; }
   try {
     await api('submit', { gender: g, regYear, teamIds });
     UNPICKED.clear();

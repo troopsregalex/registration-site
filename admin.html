@@ -156,6 +156,16 @@
         <button class="act" type="submit">إرسال الدعوة</button>
       </form>
       <div id="adMsg" class="msg" role="status"></div>
+
+      <h3>فترة التسجيل</h3>
+      <p class="muted">الأشهر التى يمكن للفرق اختيارها للتسجيل، وآخر يوم يمكنهم فيه إرسال التسجيل (بتوقيت القاهرة). بعد هذا اليوم يُغلق الإرسال.</p>
+      <div id="rpMonths" class="row" style="flex-wrap:wrap;gap:8px"></div>
+      <div class="row" style="margin-top:8px">
+        <label>آخر موعد للإرسال <input type="date" id="rpDeadline" dir="ltr"></label>
+        <button class="act" type="button" id="rpSave">حفظ الفترة</button>
+        <span class="muted">(اتركه فارغاً لفتح الإرسال دون موعد)</span>
+      </div>
+      <div id="rpMsg" class="msg" role="status"></div>
     </section>
 
     <section id="tab-troops" class="card hidden">
@@ -231,7 +241,7 @@ const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspU
 /* the admin actions now on the API (api/src/platform.js); anything else still goes to the Apps Script web app */
 const ADMIN_ON_API = ['platformLoad', 'dashboardQueue', 'batchReview', 'batchFormsFile', 'requestsList', 'requestUpdate', 'requestDelete',
   'requestSet', 'churchesAdmin', 'churchAdd', 'sponsorsList', 'sponsorAdd', 'sponsorUpdate', 'sponsorDelete', 'sponsorSetStatus',
-  'wsCreate', 'wsResetPin', 'wsSetStatus', 'wsUpdate', 'wsDelete', 'wsImportMembers', 'rebuildIndex', 'adminInvite', 'adminsList'];
+  'wsCreate', 'wsResetPin', 'wsSetStatus', 'wsUpdate', 'wsDelete', 'wsImportMembers', 'rebuildIndex', 'adminInvite', 'adminsList', 'regPeriodGet', 'regPeriodSet'];
 const AFF = { M: 'بحرية', F: 'مرشدات', Y: 'فتيان', A: 'جوية' };
 const STATUS = { submitted: 'مرسلة', approved: 'موافق عليها', stamped: 'مختومة', ready: 'جاهزة للاستلام', picked_up: 'تم الاستلام', registered: 'مسجلة', returned: 'مرتجعة' };
 const REQ = { new: 'جديد', approved: 'موافق عليه', created: 'تم إنشاء الفريق', rejected: 'مرفوض' };
@@ -883,7 +893,22 @@ if (token) start().catch(() => { sessionStorage.removeItem('adminToken'); token 
 </html>
 
 /* ---- system admins: invite by email ---- */
+const MONTH_NAMES_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+async function loadPeriod() {
+  const p = await api('regPeriodGet');
+  $('rpMonths').innerHTML = MONTH_NAMES_AR.map((n, i) => `<label><input type="checkbox" class="rpM" value="${i + 1}"${p.months.includes(i + 1) ? ' checked' : ''}> ${n}</label>`).join('');
+  $('rpDeadline').value = p.deadline || '';
+}
+$('rpSave').addEventListener('click', async () => {
+  $('rpMsg').textContent = '';
+  const months = [...document.querySelectorAll('.rpM:checked')].map(x => Number(x.value));
+  try {
+    await api('regPeriodSet', { months, deadline: $('rpDeadline').value });
+    $('rpMsg').className = 'msg ok'; $('rpMsg').textContent = 'تم حفظ فترة التسجيل.';
+  } catch (err) { $('rpMsg').className = 'msg err'; $('rpMsg').textContent = explain(err); }
+});
 async function loadAdmins() {
+  loadPeriod().catch(err => { $('rpMsg').className = 'msg err'; $('rpMsg').textContent = explain(err); });
   const r = await api('adminsList');
   $('admins').innerHTML = r.admins.length ? `<table><thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>الحالة</th><th>آخر دخول</th></tr></thead><tbody>${r.admins.map(a =>
     `<tr><td>${esc(a.name)}</td><td dir="ltr">${esc(a.username)}</td><td>${a.pending ? 'فى انتظار الرقم السرى' : 'نشط'}</td><td>${a.lastLogin ? esc(a.lastLogin.slice(0, 16).replace('T', ' ')) : '—'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">لا يوجد مشرفون.</p>';
