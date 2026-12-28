@@ -233,7 +233,20 @@
 <script src="xlsx.js"></script>
 <script>
 /* The live platform web app (troop API). */
-const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
+const API = 'https://92-242-188-178.sslip.io';
+/* the page's action → the API route (the server's own routes; see api/src/server.js) */
+const ROUTE = {
+  load: () => ['GET', '/data?since=-1'],
+  dashboard: () => ['GET', '/dashboard?since=-1'],
+  sync: d => ['POST', '/sync', d],
+  teamCheck: () => ['GET', '/teams/checks'],
+  teamForms: d => ['GET', '/teams/' + encodeURIComponent(d.teamId) + '/forms'],
+  submit: d => ['POST', '/batches', d],
+  leaderFile: d => ['POST', '/action/leaderFile', d],
+  leaderRequestReview: d => ['POST', '/action/leaderRequestReview', d],
+  teamsCreateAll: d => ['POST', '/action/teamsCreateAll', d],
+  teamsPlace: d => ['POST', '/action/teamsPlace', d]
+};
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let token = localStorage.getItem('troopToken') || '';
@@ -262,11 +275,12 @@ function setBusy(on) {
 async function api(action, data) {
   setBusy(true);
   try {
-    const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action, data: data || {}, token }) });
-    const out = await res.json();
-    if (out.error) throw new Error(out.error);
-    return out.value;
+    const [method, path, body] = ROUTE[action](data || {});
+    const res = await fetch(API + path, { method, headers: Object.assign({ Authorization: 'Bearer ' + token }, body ? { 'content-type': 'application/json' } : {}),
+      body: body ? JSON.stringify(body) : undefined });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error || 'ERROR');
+    return out;
   } finally { setBusy(false); }
 }
 
@@ -274,10 +288,11 @@ $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
   setBusy(true);
   try {
-    const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'pinLogin', data: { username: $('lu').value.trim(), pin: $('lp').value } }) });
-    const out = await res.json(); if (out.error) throw new Error(out.error);
-    token = out.value.token; localStorage.setItem('troopToken', token);
+    const res = await fetch(API + '/login', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: $('lu').value.trim(), pin: $('lp').value }) });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error || 'ERROR');
+    token = out.token; localStorage.setItem('troopToken', token);
     await start();
   } catch (err) { msg(explain(err), false, 'loginMsg'); } finally { setBusy(false); }
 });

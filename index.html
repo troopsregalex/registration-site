@@ -104,6 +104,7 @@
 
 <script>
 /* The live platform web app (requests and admin API). */
+const API = 'https://92-242-188-178.sslip.io';
 const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
 
 const ERRORS = {
@@ -132,6 +133,20 @@ function errorText(message) {
 
 /** POST {action, data} as text/plain (no preflight) */
 async function call(action, data) {
+  const PUBLIC = {
+    formOptions: () => ['GET', '/public/form-options'],
+    troopList: () => ['POST', '/public/troopList', {}],
+    leaderRequestSubmit: d => ['POST', '/public/leaderRequestSubmit', d],
+    requestSubmit: d => ['POST', '/public/requestSubmit', d]
+  };
+  if (PUBLIC[action]) {
+    const [method, path, body] = PUBLIC[action](data || {});
+    const res = await fetch(API + path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error || 'ERROR');
+    return out;
+  }
+  /* the file upload is still on the Apps Script web app (Drive) */
   const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({ action, data: data || {} }) });
   const out = await res.json();

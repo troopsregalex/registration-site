@@ -198,10 +198,7 @@
         <div class="row">
           <label>الملف <input type="file" id="impFile" accept=".xlsx,.csv,.txt"></label>
         </div>
-        <div class="row">
-          <label style="flex:1">أو من جدول جوجل (المعرّف أو الرابط) <input id="impSheet" dir="ltr" style="min-width:260px"></label>
-          <button class="act quiet" type="button" id="impSheetGo">قراءة من الجدول</button>
-        </div>
+        <p class="muted">من جدول جوجل: ملف ← تنزيل ← Microsoft Excel (.xlsx)، ثم ارفع الملف هنا.</p>
         <ul class="msgs" id="impMsg" aria-live="polite"></ul>
         <div id="impPreview"></div>
         <div class="row" style="margin-top:8px"><button class="act quiet" type="button" id="impClose">إغلاق</button></div>
@@ -214,7 +211,12 @@
 <script src="xlsx.js"></script>
 <script>
 /* The live platform web app (admin and troop API). */
+const API = 'https://92-242-188-178.sslip.io';
 const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
+/* the admin actions now on the API (api/src/platform.js); anything else still goes to the Apps Script web app */
+const ADMIN_ON_API = ['platformLoad', 'dashboardQueue', 'batchReview', 'batchFormsFile', 'requestsList', 'requestUpdate', 'requestDelete',
+  'requestSet', 'churchesAdmin', 'churchAdd', 'sponsorsList', 'sponsorAdd', 'sponsorUpdate', 'sponsorDelete', 'sponsorSetStatus',
+  'wsCreate', 'wsResetPin', 'wsSetStatus', 'wsUpdate', 'wsDelete', 'wsImportMembers', 'rebuildIndex'];
 const AFF = { M: 'بحرية', F: 'مرشدات', Y: 'فتيان', A: 'جوية' };
 const STATUS = { submitted: 'مرسلة', approved: 'موافق عليها', stamped: 'مختومة', ready: 'جاهزة للاستلام', picked_up: 'تم الاستلام', registered: 'مسجلة', returned: 'مرتجعة' };
 const REQ = { new: 'جديد', approved: 'موافق عليه', created: 'تم إنشاء الفريق', rejected: 'مرفوض' };
@@ -246,8 +248,19 @@ function setBusy(on) {
 async function api(action, data) {
   setBusy(true);
   try {
+    const d = data || {};
+    if (ADMIN_ON_API.indexOf(action) >= 0 || action === 'reviewStep' || action === 'batchSendForms') {
+      let path = '/admin/' + action;
+      if (action === 'reviewStep') path = '/batches/' + encodeURIComponent(d.submissionId) + '/step';
+      if (action === 'batchSendForms') path = '/batches/' + encodeURIComponent(d.submissionId) + '/send';
+      const res = await fetch(API + path, { method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify(d) });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(out.error || 'ERROR');
+      return out;
+    }
     const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action, data: data || {}, token }) });
+      body: JSON.stringify({ action, data: d, token }) });
     const out = await res.json();
     if (out.error) throw new Error(out.error);
     return out.value;
@@ -270,9 +283,9 @@ $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
   try {
     const r = await (async () => {
-      const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'pinLogin', data: { username: $('lu').value.trim(), pin: $('lp').value } }) });
-      const out = await res.json(); if (out.error) throw new Error(out.error); return out.value;
+      const res = await fetch(API + '/login', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ username: $('lu').value.trim(), pin: $('lp').value }) });
+      const out = await res.json().catch(() => ({})); if (!res.ok) throw new Error(out.error || 'ERROR'); return out;
     })();
     token = r.token; sessionStorage.setItem('adminToken', token);
     await start();
@@ -692,15 +705,6 @@ $('impFile').addEventListener('change', async e => {
     const { ok, bad } = await readImportFile(f);
     showImportPreview(ok, bad);
   } catch (err) { $('impMsg').innerHTML = `<li class="err">${esc(err.message || err)}</li>`; }
-});
-$('impSheetGo').addEventListener('click', async () => {
-  const id = $('impSheet').value.trim();
-  $('impMsg').innerHTML = ''; $('impPreview').innerHTML = '';
-  if (!id) { $('impMsg').innerHTML = '<li class="err">ضع معرّف الجدول أو رابطه.</li>'; return; }
-  try {
-    const r = await api('sheetRows', { sheetId: id });
-    showImportPreview(r.rows, r.skipped, `الجدول «${r.title}»: ${r.total} صف فيه بيانات.`);
-  } catch (err) { $('impMsg').innerHTML = `<li class="err">${esc(explain(err))}</li>`; }
 });
 $('impPreview').addEventListener('click', async e => {
   if (!e.target.closest('#impGo')) return;

@@ -196,6 +196,7 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
 <script src="card.js"></script>
 <script>
 /* The live platform web app (leader form and troop list). */
+const API = 'https://92-242-188-178.sslip.io';
 const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
 const MAX_FILE = 2900000; // bytes, keeps each upload under the server's limit
 const $ = id => document.getElementById(id);
@@ -219,6 +220,21 @@ function errorText(message) {
   return table[code] || 'حدث خطأ. حاول مرة أخرى.';
 }
 async function call(action, data) {
+  const PUBLIC = {
+    formOptions: () => ['GET', '/public/form-options'],
+    troopList: () => ['POST', '/public/troopList', {}],
+    leaderRequestSubmit: d => ['POST', '/public/leaderRequestSubmit', d],
+    leaderFileUpload: d => ['POST', '/public/leaderFileUpload', d],
+    requestSubmit: d => ['POST', '/public/requestSubmit', d]
+  };
+  if (PUBLIC[action]) {
+    const [method, path, body] = PUBLIC[action](data || {});
+    const res = await fetch(API + path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error || 'ERROR');
+    return out;
+  }
+  /* the Drive work is behind the API now */
   const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({ action, data: data || {} }) });
   const out = await res.json();
