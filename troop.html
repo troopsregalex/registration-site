@@ -299,7 +299,8 @@ async function start() {
 /* the rows of the troop's database: leaders and their requests */
 function render(rows) {
   LAST_ROWS = rows;
-  const reqs = rows.filter(r => r.t === 'leaderRequests').sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+  /* approved requests are done: they leave the list (the leader is in the troop now); pending and rejected stay */
+  const reqs = rows.filter(r => r.t === 'leaderRequests' && r.status !== 'approved').sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
   const pending = reqs.filter(r => r.status === 'pending');
   $('pendingCount').textContent = pending.length ? `— ${pending.length} في الانتظار` : '';
   $('requests').innerHTML = reqs.length ? `<table><thead><tr><th>الاسم</th><th>النوع</th><th>الرقم القومى</th><th>الموبايل</th><th>البيانات</th><th>المرفقات</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>` +
