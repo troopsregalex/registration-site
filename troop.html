@@ -60,9 +60,17 @@
   .panel { background: #f7f9fc; border: 1px solid #d9dde4; border-radius: 10px; padding: 12px; margin: 10px 0; }
   .panel label { display: block; font-size: .9rem; color: #4a5366; margin-bottom: 8px; }
   @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+  /* busy: a request is running. Buttons are locked (no second click) and a bar shows that work is in progress */
+  #busyBar { position: fixed; top: 0; left: 0; right: 0; height: 3px; opacity: 0; transition: opacity .2s; z-index: 1000;
+    background: linear-gradient(90deg, #1f5c99, #7fb0e0, #1f5c99); background-size: 200% 100%; animation: busySlide 1s linear infinite; }
+  body.busy #busyBar { opacity: 1; }
+  body.busy, body.busy * { cursor: progress; }
+  button[data-locked="busy"] { opacity: .55; }
+  @keyframes busySlide { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 </style>
 </head>
 <body>
+  <div id="busyBar"></div>
 <div id="login" class="card">
   <h1 style="font-size:1.3rem;margin-top:0">دخول الفريق</h1>
   <form id="loginForm">
@@ -78,6 +86,7 @@
 <div id="app" class="hidden">
   <header>
     <h1 id="troopName">الفريق</h1>
+    <button id="refreshAll" class="act quiet" type="button" title="تحديث البيانات من الخادم">تحديث البيانات</button>
     <button id="logout" class="act quiet">خروج</button>
   </header>
   <main>
@@ -231,25 +240,43 @@ function explain(e) {
   if (code.startsWith('LOCKED')) return 'الحساب مقفل بسبب محاولات خاطئة. حاول بعد ' + (m.split(':')[1] || '15') + ' دقيقة.';
   return table[code] || 'حدث خطأ. حاول مرة أخرى.';
 }
+let busyCount = 0;
+/* locks every button while a request runs, so a second press sends nothing; the bar at the top shows the work */
+function setBusy(on) {
+  busyCount = Math.max(0, busyCount + (on ? 1 : -1));
+  const now = busyCount > 0;
+  document.body.classList.toggle('busy', now);
+  document.querySelectorAll('button').forEach(b => {
+    if (now && !b.disabled) { b.disabled = true; b.dataset.locked = 'busy'; }
+    else if (!now && b.dataset.locked === 'busy') { b.disabled = false; delete b.dataset.locked; }
+  });
+}
 async function api(action, data) {
-  const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action, data: data || {}, token }) });
-  const out = await res.json();
-  if (out.error) throw new Error(out.error);
-  return out.value;
+  setBusy(true);
+  try {
+    const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action, data: data || {}, token }) });
+    const out = await res.json();
+    if (out.error) throw new Error(out.error);
+    return out.value;
+  } finally { setBusy(false); }
 }
 
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
+  setBusy(true);
   try {
     const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'pinLogin', data: { username: $('lu').value.trim(), pin: $('lp').value } }) });
     const out = await res.json(); if (out.error) throw new Error(out.error);
     token = out.value.token; localStorage.setItem('troopToken', token);
     await start();
-  } catch (err) { msg(explain(err), false, 'loginMsg'); }
+  } catch (err) { msg(explain(err), false, 'loginMsg'); } finally { setBusy(false); }
 });
 $('logout').addEventListener('click', () => { localStorage.removeItem('troopToken'); token = ''; location.reload(); });
+$('refreshAll').addEventListener('click', async () => {
+  try { await dashLoad(); msg('تم التحديث.', true); } catch (e) { msg(explain(e), false); }
+});
 
 async function start() {
   const r = await api('load');

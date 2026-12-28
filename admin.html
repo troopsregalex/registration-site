@@ -37,9 +37,17 @@
   #login button { width: 100%; padding: 10px; font-weight: 700; background: #1f5c99; color: #fff; border: 0; border-radius: 8px; cursor: pointer; }
   .hidden { display: none !important; }
   details { margin-top: 8px; }
+  /* busy: a request is running. Buttons are locked (no second click) and a bar shows that work is in progress */
+  #busyBar { position: fixed; top: 0; left: 0; right: 0; height: 3px; opacity: 0; transition: opacity .2s; z-index: 1000;
+    background: linear-gradient(90deg, #1f5c99, #7fb0e0, #1f5c99); background-size: 200% 100%; animation: busySlide 1s linear infinite; }
+  body.busy #busyBar { opacity: 1; }
+  body.busy, body.busy * { cursor: progress; }
+  button[data-locked="busy"] { opacity: .55; }
+  @keyframes busySlide { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 </style>
 </head>
 <body>
+  <div id="busyBar"></div>
 <div id="login" class="card">
   <h1 style="font-size:1.3rem;margin-top:0">دخول الإدارة</h1>
   <form id="loginForm">
@@ -61,6 +69,7 @@
       <button data-tab="troops">الفرق</button>
       <button data-tab="churches">الكنائس</button>
       <button data-tab="links">الروابط</button>
+      <button id="refreshAll" type="button" title="تحديث الصفحة الحالية من الخادم">تحديث</button>
       <button id="logout">خروج</button>
     </nav>
   </header>
@@ -215,12 +224,26 @@ function msg(text, ok, where) {
 }
 
 /** POST {action, data, token} as text/plain; throws with the server's message */
+let busyCount = 0;
+/* locks every button while a request runs, so a second press sends nothing; the bar at the top shows the work */
+function setBusy(on) {
+  busyCount = Math.max(0, busyCount + (on ? 1 : -1));
+  const now = busyCount > 0;
+  document.body.classList.toggle('busy', now);
+  document.querySelectorAll('button').forEach(b => {
+    if (now && !b.disabled) { b.disabled = true; b.dataset.locked = 'busy'; }
+    else if (!now && b.dataset.locked === 'busy') { b.disabled = false; delete b.dataset.locked; }
+  });
+}
 async function api(action, data) {
-  const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action, data: data || {}, token }) });
-  const out = await res.json();
-  if (out.error) throw new Error(out.error);
-  return out.value;
+  setBusy(true);
+  try {
+    const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action, data: data || {}, token }) });
+    const out = await res.json();
+    if (out.error) throw new Error(out.error);
+    return out.value;
+  } finally { setBusy(false); }
 }
 function explain(e) {
   const m = String(e && e.message || e);
@@ -352,6 +375,12 @@ $('review').addEventListener('click', async e => {
   }
 });
 $('queueRefresh').addEventListener('click', () => loadQueue());
+/* refresh button in the header: reloads the open tab from the server */
+const TAB_LOADERS = { queue: () => loadQueue(), requests: () => loadRequests(), troops: () => loadTroops(), churches: () => loadChurches() };
+$('refreshAll').addEventListener('click', async () => {
+  const tab = (document.querySelector('nav button.on') || {}).dataset || {};
+  try { await (TAB_LOADERS[tab.tab] || loadQueue)(); msg('تم التحديث.', true); } catch (e) { msg(explain(e), false); }
+});
 $('queue').addEventListener('click', async e => {
   const d = e.target.closest('button[data-act]');
   if (d) {
