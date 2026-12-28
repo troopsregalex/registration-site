@@ -33,7 +33,7 @@
 <header><strong id="title">عرض الفريق</strong><span class="sub" id="sub"></span><span class="ro">للعرض فقط</span></header>
 <main>
   <div class="pick" id="pick" hidden></div>
-  <div id="out"><p class="muted">جاري التحميل...</p></div>
+  <div id="out" role="status"><p class="muted">جاري التحميل...</p></div>
 </main>
 <script>
 /* Read-only view of one troop for the platform admin. Opened from the admin page (same browser tab session). */
@@ -78,7 +78,7 @@ function render() {
   const leaderName = lid => { const l = leaders.find(x => x.id === lid); return l ? (l.nameAr || '') : ''; };
   const teamName = tid => { const t = teams.find(x => x.id === tid); return t ? `${TEAM_G[t.gender] || ''} ${t.stage || ''} — وحدة ${t.number || ''}` : ''; };
   const order = m => { const st = stageOf(m.gender, ageAt(m.birth, ref)); const i = (BANDS[m.gender] || []).findIndex(x => x.stage === st); return [m.gender, i < 0 ? 99 : i, m.name || '']; };
-  const sorted = members.slice().sort((a, b) => { const x = order(a), y = order(b); return x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : x[1] !== y[1] ? x[1] - y[1] : String(x[2]).localeCompare(String(y[2]), 'ar'); });
+  const sorted = members.toSorted((a, b) => { const x = order(a), y = order(b); return x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : x[1] !== y[1] ? x[1] - y[1] : String(x[2]).localeCompare(String(y[2]), 'ar'); });
   const membersHtml = sorted.map(m => {
     const age = ageAt(m.birth, ref);
     return `<tr><td>${esc(m.name)}</td><td dir="ltr">${esc(m.nid)}</td><td dir="ltr">${esc(m.mobile)}</td><td>${esc(PERSON_G[m.gender] || '')}</td><td>${age == null ? '' : age}</td><td>${esc(stageOf(m.gender, age))}</td><td>${esc(teamName(m.teamId))}</td></tr>`;

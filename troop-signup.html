@@ -170,7 +170,7 @@ async function loadOptions() {
 
 function showChurches() {
   const chosen = $('section').value, church = $('church');
-  church.innerHTML = '';
+  church.replaceChildren();
   church.add(new Option('اختر الكنيسة', ''));
   options.churches.filter(c => c.section === chosen).forEach(c => church.add(new Option(c.church, c.church)));
   church.add(new Option('كنيسة غير موجودة فى القائمة', '__new'));
@@ -231,7 +231,7 @@ $('reqForm').addEventListener('submit', async e => {
   try {
     await call('requestSubmit', data);
     $('hasAssoc').checked = false; $('assocBox').style.display = 'none';
-    $('reqForm').reset(); $('church').innerHTML = ''; $('church').disabled = true; $('newChurchBox').style.display = 'none';
+    $('reqForm').reset(); $('church').replaceChildren(); $('church').disabled = true; $('newChurchBox').style.display = 'none';
     show('تم استلام الطلب. سيتواصل معكم المسؤول بعد المراجعة.', true);
   } catch (err) {
     show(errorText(err.message), false);

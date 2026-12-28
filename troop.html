@@ -96,7 +96,7 @@
     <div class="brand"><img src="assets/logo.png" alt="شعار كشافة و مرشدات الاقباط الارثوذكس بالاسكندرية" width="56" height="56"><span class="brand-text">كشافة و مرشدات الاقباط الأرثوذكس بالإسكندرية<small>Coptic Orthodox Scouts &amp; Guides · Alexandria</small></span></div>
     <h1 id="troopName">الفريق</h1>
     <button id="refreshAll" class="act quiet" type="button" title="تحديث البيانات من الخادم">تحديث البيانات</button>
-    <button id="logout" class="act quiet">خروج</button>
+    <button type="button" id="logout" class="act quiet">خروج</button>
   </header>
   <main>
     <nav class="nav" id="nav">
@@ -113,8 +113,8 @@
     </div>
     <div id="msg" class="msg" role="status"></div>
     <div class="gtabs gbar" id="gbar">
-      <button class="act quiet on" data-g="M">بحرية</button>
-      <button class="act quiet" data-g="F">مرشدات</button>
+      <button type="button" class="act quiet on" data-g="M">بحرية</button>
+      <button type="button" class="act quiet" data-g="F">مرشدات</button>
       <span class="muted" id="dashTotals"></span>
       <span class="muted">فتيان وجوية: يمكن إدخال البيانات، والاستمارات غير جاهزة بعد.</span>
     </div>
@@ -510,7 +510,7 @@ function regForm(x) {
 }
 function renderBatches(g) {
   const rows = rowsOf('submissions').filter(x => x.gender === g).sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
-  if (!rows.length) { $('batches').innerHTML = ''; return; }
+  if (!rows.length) { $('batches').replaceChildren(); return; }
   $('batches').innerHTML = '<h3>الطلبات</h3><table><thead><tr><th>السنة</th><th>الفريق</th><th>الحالة</th><th>الملاحظة</th><th>الإجراء</th></tr></thead><tbody>' +
     rows.map(x => {
       let act = '';

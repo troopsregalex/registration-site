@@ -72,15 +72,15 @@
     <div class="brand"><img src="assets/logo.png" alt="شعار كشافة و مرشدات الاقباط الارثوذكس بالاسكندرية" width="56" height="56"><span class="brand-text">كشافة و مرشدات الاقباط الأرثوذكس بالإسكندرية<small>Coptic Orthodox Scouts &amp; Guides · Alexandria</small></span></div>
     <h1>لوحة الإدارة</h1>
     <nav>
-      <button data-tab="queue" class="on">الطابور</button>
-      <button data-tab="requests">الطلبات</button>
-      <button data-tab="troops">الفرق</button>
-      <button data-tab="admins">المشرفون</button>
-      <button data-tab="directory">الدليل</button>
-      <button data-tab="churches">الكنائس</button>
-      <button data-tab="links">الروابط</button>
+      <button type="button" data-tab="queue" class="on">الطابور</button>
+      <button type="button" data-tab="requests">الطلبات</button>
+      <button type="button" data-tab="troops">الفرق</button>
+      <button type="button" data-tab="admins">المشرفون</button>
+      <button type="button" data-tab="directory">الدليل</button>
+      <button type="button" data-tab="churches">الكنائس</button>
+      <button type="button" data-tab="links">الروابط</button>
       <button id="refreshAll" type="button" title="تحديث الصفحة الحالية من الخادم">تحديث</button>
-      <button id="logout">خروج</button>
+      <button type="button" id="logout">خروج</button>
     </nav>
   </header>
   <main>
@@ -177,9 +177,9 @@
       <div id="resetMsg" class="msg" role="status"></div>
       <details style="margin:10px 0"><summary>إنشاء دخول لفريق ليس له دخول بعد</summary>
         <form id="tlForm" style="margin-top:8px">
-          <div class="row"><input id="tlCode" placeholder="رمز الفريق (مثال T002)" dir="ltr">
-          <input id="tlUser" placeholder="اسم المستخدم" dir="ltr">
-          <input id="tlEmail" placeholder="بريد الفريق" dir="ltr" type="email">
+          <div class="row"><input id="tlCode" aria-label="رمز الفريق" placeholder="رمز الفريق (مثال T002)" dir="ltr">
+          <input id="tlUser" aria-label="اسم المستخدم" placeholder="اسم المستخدم" dir="ltr">
+          <input id="tlEmail" aria-label="بريد الفريق" placeholder="بريد الفريق" dir="ltr" type="email">
           <button class="act" type="submit">إنشاء</button></div>
           <div id="tlMsg" class="msg" role="status"></div>
         </form>
@@ -255,7 +255,7 @@
         <div id="impPreview"></div>
         <div class="row" style="margin-top:8px"><button class="act quiet" type="button" id="impClose">إغلاق</button></div>
       </div>
-      <div class="row"><button class="act quiet" id="rebuild">إعادة بناء الفهرس</button><span class="muted" id="rebuildMsg"></span></div>
+      <div class="row"><button type="button" class="act quiet" id="rebuild">إعادة بناء الفهرس</button><span class="muted" id="rebuildMsg"></span></div>
     </section>
   </main>
 </div>
@@ -479,7 +479,7 @@ $('queue').addEventListener('click', async e => {
 async function loadRequests() {
   try {
     const r = await api('requestsList');
-    const rows = r.requests.slice().sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+    const rows = r.requests.toSorted((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
     if (!rows.length) { $('requests').innerHTML = '<p class="muted">لا توجد طلبات.</p>'; return; }
     $('requests').innerHTML = `<table><thead><tr><th>الكنيسة</th><th>المجموعة</th><th>الكاهن</th><th>القائد</th><th>مسؤول التسجيل</th><th>الجمعية</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>` +
       rows.map(q => {
@@ -529,7 +529,7 @@ function openReqEdit(id) {
   const assocs = q.associations || [];
   document.querySelectorAll('.reAff').forEach(c => { c.checked = assocs.includes(c.value); });
   $('reHasAssoc').checked = !!q.hasAssoc; $('reAssocName').value = q.assocName || ''; $('reAssocAddr').value = q.assocAddress || '';
-  $('reMsg').innerHTML = '';
+  $('reMsg').replaceChildren();
   $('reqEdit').classList.remove('hidden');
   $('reqEdit').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -698,7 +698,7 @@ const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ما
 function openImport(id, name) {
   IMP.ws = id; IMP.name = name; IMP.rows = [];
   $('impName').textContent = name;
-  $('impFile').value = ''; $('impMsg').innerHTML = ''; $('impPreview').innerHTML = '';
+  $('impFile').value = ''; $('impMsg').replaceChildren(); $('impPreview').replaceChildren();
   $('importPanel').classList.remove('hidden');
   $('importPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -757,7 +757,7 @@ function showImportPreview(ok, bad, note) {
 }
 $('impFile').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
-  $('impMsg').innerHTML = ''; $('impPreview').innerHTML = '';
+  $('impMsg').replaceChildren(); $('impPreview').replaceChildren();
   try {
     const { ok, bad } = await readImportFile(f);
     showImportPreview(ok, bad);
@@ -803,8 +803,7 @@ async function loadChurches() {
   try {
     const m = await api('churchesAdmin');
     $('chSection').innerHTML = m.sections.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
-    const bySection = {};
-    m.churches.forEach(c => { (bySection[c.section] = bySection[c.section] || []).push(c); });
+    const bySection = Object.groupBy(m.churches, c => c.section);
     const troopList = ts => ts.length ? ts.map(t => `${esc(t.name)}${t.status === 'active' ? '' : ' <span class="badge">موقوف</span>'}`).join('<br>') : '<span class="muted">لا توجد فرق</span>';
     $('churches').innerHTML = Object.keys(bySection).map(sec => `<h3>${esc(sec)}</h3><table><thead><tr><th>الكنيسة</th><th>الفرق</th><th>طلبات مفتوحة</th></tr></thead><tbody>` +
       bySection[sec].map(c => `<tr><td>${esc(c.church)}</td><td>${troopList(c.troops)}</td>
@@ -833,7 +832,7 @@ async function loadApproved() {
     $('approvedBox').innerHTML = ap.length ? '<div class="panel"><h3 style="margin-top:0">طلبات معتمدة بانتظار إنشاء الفريق</h3>' +
       ap.map(q => `<div class="row" style="justify-content:space-between"><span>${esc(q.group)} — ${esc(q.church)}</span>
         <button class="act" data-approved="${esc(q.id)}">إنشاء الفريق</button></div>`).join('') + '</div>' : '';
-  } catch (e) { $('approvedBox').innerHTML = ''; }
+  } catch (e) { $('approvedBox').replaceChildren(); }
 }
 $('approvedBox').addEventListener('click', e => {
   const b = e.target.closest('button[data-approved]'); if (!b) return;
