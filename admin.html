@@ -335,6 +335,7 @@ function show(tab) {
   if (tab === 'queue') loadQueue();
   if (tab === 'requests') loadRequests();
   if (tab === 'troops') loadTroops();
+  if (tab === 'admins') loadAdmins().catch(e => msg(explain(e), false));
   if (tab === 'churches') loadChurches();
   if (tab === 'links') renderLinks();
 }
