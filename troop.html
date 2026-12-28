@@ -413,7 +413,7 @@ async function dashLoad() {
   /* one call for the rows, the checks and the teams whose forms the admin has sent (they can download their .docx) */
   const r = await api('dashboard');
   DASH.rev = r.rev; DASH.rows = { teams: {}, members: {}, leaders: {}, submissions: {}, settings: {} };
-  DASH.checks = r.checks; DASH.bands = r.bands; DASH.formsSent = new Set(r.formsSent || []);
+  DASH.checks = r.checks; DASH.bands = r.bands; DASH.formsSent = new Set(r.formsSent || []); DASH.regs = r.regs || [];
   applyRows(r.rows); dashRender();
 }
 async function dashSave(changes) {
@@ -1039,6 +1039,8 @@ function listOpts(list, cur) {
   const items = cur && !list.includes(cur) ? [cur].concat(list) : list.slice();
   return '<option value="">— اختر —</option>' + items.map(x => `<option value="${esc(x)}"${x === cur ? ' selected' : ''}>${list.includes(x) ? esc(x) : '⚠ ' + esc(x) + ' (غير مطابق)'}</option>`).join('');
 }
+/* the registration numbers of a leader's national ID, newest season first */
+function regsOfNid(nid) { return (DASH.regs || []).filter(r => r.nid === nid); }
 function renderLeadersPane() {
   const g = DASH.gender, q = String($('leaderSearch').value || '').trim().toLowerCase(), iss = $('leaderIssue').value;
   const all = leadersOf(g);
@@ -1047,7 +1049,8 @@ function renderLeadersPane() {
     .sort((a, b) => String(a.nameAr || '').localeCompare(String(b.nameAr || ''), 'ar'));
   $('leaderCount').textContent = `(${list.length} من ${all.length})`;
   $('leaderList').innerHTML = list.map(l => `<button type="button" data-id="${esc(l.id)}" aria-current="${l.id === selLeader}">${esc(l.nameAr || '(بدون اسم)')}
-    ${leaderIssuesOf(l).map(x => `<span class="tag">${esc(x)}</span>`).join('')}</button>`).join('') || '<p class="muted" style="padding:8px">لا يوجد قادة بعد. يسجلون من صفحة تسجيل القادة وتوافق عليهم من تبويب طلبات القادة.</p>';
+    ${leaderIssuesOf(l).map(x => `<span class="tag">${esc(x)}</span>`).join('')}
+    ${regsOfNid(l.nid).map(x => `<span class="tag" dir="ltr">${esc(x.regNo)} · ${esc(x.season)}</span>`).join('')}</button>`).join('') || '<p class="muted" style="padding:8px">لا يوجد قادة بعد. يسجلون من صفحة تسجيل القادة وتوافق عليهم من تبويب طلبات القادة.</p>';
   const l = DASH.rows.leaders[selLeader];
   if (!l) { $('leaderEditor').innerHTML = '<p class="muted">اختر قائداً من القائمة.</p>'; return; }
   const info = nidInfo(l.nid), units = unitsOfLeader(l.id);
