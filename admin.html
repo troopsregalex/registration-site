@@ -157,6 +157,10 @@
       </form>
       <div id="adMsg" class="msg" role="status"></div>
 
+      <h3>طلبات الرقم السرى</h3>
+      <p class="muted">طلبات من القادة وأسماء المستخدمين الذين نسوا رقمهم السرى. أرسل الرابط ليختاروا رقماً جديداً (صالح 48 ساعة ولمرة واحدة).</p>
+      <div id="resetList"></div>
+      <div id="resetMsg" class="msg"></div>
       <h3>فترة التسجيل</h3>
       <p class="muted">الأشهر التى يمكن للفرق اختيارها للتسجيل، وآخر يوم يمكنهم فيه إرسال التسجيل (بتوقيت القاهرة). بعد هذا اليوم يُغلق الإرسال.</p>
       <div id="rpMonths" class="row" style="flex-wrap:wrap;gap:8px"></div>
@@ -239,7 +243,7 @@
 const API = 'https://92-242-188-178.sslip.io';
 const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
 /* the admin actions now on the API (api/src/platform.js); anything else still goes to the Apps Script web app */
-const ADMIN_ON_API = ['platformLoad', 'dashboardQueue', 'batchReview', 'batchFormsFile', 'requestsList', 'requestUpdate', 'requestDelete',
+const ADMIN_ON_API = ['resetList', 'resetSend', 'platformLoad', 'dashboardQueue', 'batchReview', 'batchFormsFile', 'requestsList', 'requestUpdate', 'requestDelete',
   'requestSet', 'churchesAdmin', 'churchAdd', 'sponsorsList', 'sponsorAdd', 'sponsorUpdate', 'sponsorDelete', 'sponsorSetStatus',
   'wsCreate', 'wsResetPin', 'wsSetStatus', 'wsUpdate', 'wsDelete', 'wsImportMembers', 'rebuildIndex', 'adminInvite', 'adminsList', 'regPeriodGet', 'regPeriodSet'];
 const AFF = { M: 'بحرية', F: 'مرشدات', Y: 'فتيان', A: 'جوية' };
@@ -905,7 +909,27 @@ $('rpSave').addEventListener('click', async () => {
     $('rpMsg').className = 'msg ok'; $('rpMsg').textContent = 'تم حفظ فترة التسجيل.';
   } catch (err) { $('rpMsg').className = 'msg err'; $('rpMsg').textContent = explain(err); }
 });
+async function loadResets() {
+  const r = await api('resetList');
+  $('resetList').innerHTML = r.requests.length
+    ? `<table><thead><tr><th>النوع</th><th>الاسم</th><th>البريد</th><th>طلب فى</th><th></th></tr></thead><tbody>${r.requests.map(q =>
+      `<tr><td>${q.kind === 'leader' ? 'قائد' : 'فريق'}</td><td>${esc(q.name || q.subject)}</td><td dir="ltr">${esc(q.email || 'لا يوجد')}</td>` +
+      `<td dir="ltr">${esc(String(q.createdAt || '').slice(0, 16).replace('T', ' '))}</td>` +
+      `<td><button class="act" type="button" data-reset="${esc(q.id)}">إرسال رابط</button></td></tr>`).join('')}</tbody></table>`
+    : '<p class="muted">لا توجد طلبات.</p>';
+  $('resetList').querySelectorAll('[data-reset]').forEach(b => b.addEventListener('click', async () => {
+    $('resetMsg').textContent = '';
+    try {
+      const out = await api('resetSend', { id: b.dataset.reset });
+      $('resetMsg').className = 'msg ok';
+      $('resetMsg').textContent = out.mailed ? 'تم إرسال رابط إعادة التعيين إلى البريد.' : 'لم تُرسل الرسالة (' + (out.mailError || 'وضع الاختبار') + '). الرابط: ' + out.link;
+      loadResets();
+    } catch (err) { $('resetMsg').className = 'msg err'; $('resetMsg').textContent = explain(err); }
+  }));
+}
+
 async function loadAdmins() {
+  loadResets().catch(err => { $('resetMsg').className = 'msg err'; $('resetMsg').textContent = explain(err); });
   loadPeriod().catch(err => { $('rpMsg').className = 'msg err'; $('rpMsg').textContent = explain(err); });
   const r = await api('adminsList');
   $('admins').innerHTML = r.admins.length ? `<table><thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>الحالة</th><th>آخر دخول</th></tr></thead><tbody>${r.admins.map(a =>

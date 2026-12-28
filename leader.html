@@ -72,6 +72,10 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
   .brand-text { font-weight: 700; line-height: 1.3; color: #1d2433; }
   .brand-text small { display: block; font-weight: 400; font-size: .8rem; color: #5a6478; }
   header .brand { margin: 0; }
+  [hidden] { display: none !important; }
+  .card { background:#fff; border-radius:12px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,.08); margin:16px 0; }
+  .linkbtn { background:none; border:0; color:#1d4f91; text-decoration:underline; cursor:pointer; padding:8px 0; font-size:.95rem; }
+  .reqrow { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid #e5e8ef; }
 </style>
 <link rel="icon" href="assets/logo.png">
 </head>
@@ -81,7 +85,44 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
   <h1>تسجيل قائد</h1>
   <p class="lead">اختر الفريق الذي تنضم إليه وأدخل بياناتك والمرفقات المطلوبة. يراجع مسؤول الفريق الطلب ثم تُضاف بياناتك إلى الفريق.</p>
 
-  <form id="leaderForm" novalidate>
+  <section id="authBox" class="card">
+    <div class="row" style="justify-content:flex-start;gap:8px">
+      <button type="button" class="b p" id="tabIn">دخول</button>
+      <button type="button" class="b" id="tabUp">تسجيل جديد</button>
+    </div>
+    <form id="loginForm" novalidate style="box-shadow:none;padding:0">
+      <label for="loginNid">الرقم القومى</label>
+      <input id="loginNid" inputmode="numeric" maxlength="14" autocomplete="username">
+      <label for="loginPin">الرقم السرى <span class="hint">(من 6 إلى 12 رقماً)</span></label>
+      <input id="loginPin" type="password" inputmode="numeric" maxlength="12" autocomplete="current-password">
+      <button type="submit" class="b p" style="margin-top:12px">دخول</button>
+      <div><button type="button" class="linkbtn" id="forgot">نسيت الرقم السرى؟</button></div>
+    </form>
+    <form id="regForm" novalidate hidden style="box-shadow:none;padding:0">
+      <label for="regNid">الرقم القومى</label>
+      <input id="regNid" inputmode="numeric" maxlength="14" autocomplete="off">
+      <label for="regEmail">البريد الإلكترونى <span class="hint">(لإرسال رابط تعيين الرقم السرى عند الحاجة)</span></label>
+      <input id="regEmail" type="email" dir="ltr" autocomplete="email">
+      <label for="regPin">اختر رقماً سرياً <span class="hint">(من 6 إلى 12 رقماً)</span></label>
+      <input id="regPin" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password">
+      <label for="regPin2">أعد كتابة الرقم السرى</label>
+      <input id="regPin2" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password">
+      <button type="submit" class="b p" style="margin-top:12px">إنشاء الحساب</button>
+    </form>
+    <div id="authMsg" class="msg" role="status"></div>
+  </section>
+
+  <section id="portal" class="card" hidden>
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <span id="whoami" class="muted"></span>
+      <button type="button" class="b" id="logout">خروج</button>
+    </div>
+    <h2 style="font-size:1.1rem;margin:14px 0 6px">طلباتى</h2>
+    <div id="myReqs"></div>
+    <p class="hint" style="margin:10px 0 0">لتسجيل بياناتك فى فريق أو لتعديلها اختر الفريق وأكمل الاستمارة أدناه. التعديل يراجعه مسؤول الفريق.</p>
+  </section>
+
+  <form id="leaderForm" novalidate hidden>
     <label for="troop">الفريق</label>
     <select id="troop" required><option value="">جاري تحميل الفرق...</option></select>
 
@@ -354,14 +395,91 @@ $('leaderForm').addEventListener('submit', async e => {
       qualification: v('qualification'), qualDate: v('qualDate'), gradFrom: v('gradFrom'), scoutQual: v('scoutQual'), scoutQualDate: v('scoutQualDate'),
     }, files);
     if (!files.scoutQualCert) delete data.scoutQualCert;
-    await call('leaderRequestSubmit', data);
+    await leaderCall('POST', '/leader/submit', data);
     $('leaderForm').reset(); loadTroops(); FILES.cert = null; certState();
     for (const k of ['photo', 'idFront', 'idBack']) { FILES[k] = null; $('pv-' + k).innerHTML = k === 'photo' ? '' : '<span class="muted">لا توجد صورة</span>'; }
     show('تم إرسال الطلب. ينتظر موافقة مسؤول الفريق.', true);
-  } catch (err) { show(errorText(err.message), false); }
+  } catch (err) { if (err.status === 401) { localStorage.removeItem('leaderToken'); show('انتهت الجلسة. ادخل مرة أخرى.', false); setTimeout(() => location.reload(), 1500); } else show(errorText(err.message), false); }
   finally { btn.disabled = false; }
 });
+
+/* ---- leader accounts: sign in with the national ID and a PIN ---- */
+async function post(path, body, token) {
+  const headers = { 'content-type': 'application/json' };
+  if (token) headers.authorization = 'Bearer ' + token;
+  const res = await fetch(API + path, { method: 'POST', headers, body: JSON.stringify(body || {}) });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(out.error || 'ERROR'); e.status = res.status; throw e; }
+  return out;
+}
+async function leaderCall(method, path, body) {
+  const token = localStorage.getItem('leaderToken') || '';
+  const headers = { authorization: 'Bearer ' + token };
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  const res = await fetch(API + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(out.error || 'ERROR'); e.status = res.status; throw e; }
+  return out;
+}
+const AUTH_ERR = {
+  BAD_LOGIN: 'الرقم القومى أو الرقم السرى غير صحيح.', BAD_NID: 'الرقم القومى غير صحيح (١٤ رقماً).',
+  BAD_PIN: 'الرقم السرى يجب أن يكون من 6 إلى 12 رقماً.', ACCOUNT_EXISTS: 'يوجد حساب بهذا الرقم القومى. ادخل بالرقم السرى، أو اطلب إعادة التعيين.',
+  TOO_MANY: 'محاولات كثيرة. حاول بعد قليل.'
+};
+function authErr(e) {
+  const m = String(e.message || '');
+  if (m.startsWith('LOCKED:')) return 'تم قفل الحساب مؤقتاً بسبب محاولات كثيرة. حاول بعد ' + m.split(':')[1] + ' دقيقة.';
+  return AUTH_ERR[m] || 'حدث خطأ. حاول مرة أخرى.';
+}
+function setAuthMsg(text, ok) { const m = $('authMsg'); m.textContent = text || ''; m.className = 'msg ' + (ok ? 'ok' : 'err'); }
+
+const REQ_STATUS = { pending: 'قيد المراجعة', approved: 'تمت الموافقة', rejected: 'مرفوض' };
+async function showPortal() {
+  let me;
+  try { me = await leaderCall('GET', '/leader/me'); }
+  catch (e) { if (e.status === 401) { localStorage.removeItem('leaderToken'); return false; } throw e; }
+  $('authBox').hidden = true; $('portal').hidden = false; $('leaderForm').hidden = false;
+  $('whoami').textContent = 'الرقم القومى: ' + me.account.nid + (me.account.name ? ' — ' + me.account.name : '');
+  $('nid').value = me.account.nid; $('nid').readOnly = true;
+  $('myReqs').innerHTML = me.requests.length
+    ? me.requests.map(r => `<div class="reqrow"><span>${esc(r.troop)}</span><span>${esc(REQ_STATUS[r.status] || r.status)}</span></div>`).join('')
+    : '<p class="muted" style="margin:0">لا توجد طلبات بعد.</p>';
+  return true;
+}
+$('tabIn').addEventListener('click', () => { $('loginForm').hidden = false; $('regForm').hidden = true; setAuthMsg(''); });
+$('tabUp').addEventListener('click', () => { $('regForm').hidden = false; $('loginForm').hidden = true; setAuthMsg(''); });
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault(); setAuthMsg('');
+  try {
+    const s = await post('/leader/login', { nid: $('loginNid').value.trim(), pin: $('loginPin').value });
+    localStorage.setItem('leaderToken', s.token); $('loginPin').value = '';
+    await showPortal();
+  } catch (err) { setAuthMsg(authErr(err), false); }
+});
+$('regForm').addEventListener('submit', async e => {
+  e.preventDefault(); setAuthMsg('');
+  if ($('regPin').value !== $('regPin2').value) { setAuthMsg('الرقم السرى غير متطابق.', false); return; }
+  const em = $('regEmail').value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { setAuthMsg('البريد الإلكترونى غير صحيح.', false); return; }
+  try {
+    const s = await post('/leader/register', { nid: $('regNid').value.trim(), pin: $('regPin').value, emailPersonal: em });
+    localStorage.setItem('leaderToken', s.token);
+    await showPortal();
+  } catch (err) { setAuthMsg(authErr(err), false); }
+});
+$('forgot').addEventListener('click', async () => {
+  const nid = $('loginNid').value.trim();
+  if (!nid) { setAuthMsg('اكتب الرقم القومى أولاً.', false); return; }
+  try { await post('/public/resetRequest', { kind: 'leader', nid }); } catch (e) { /* same answer either way */ }
+  setAuthMsg('تم إرسال طلبك إلى الإدارة. سيصلك رابط على بريدك لاختيار رقم سرى جديد.', true);
+});
+$('logout').addEventListener('click', async () => {
+  try { await leaderCall('POST', '/leader/logout', {}); } catch (e) { /* the session may already be gone */ }
+  localStorage.removeItem('leaderToken'); location.reload();
+});
+
 loadTroops();
+(async () => { if (localStorage.getItem('leaderToken')) { const ok = await showPortal(); if (!ok) setAuthMsg('انتهت الجلسة. ادخل مرة أخرى.', false); } })();
 </script>
 </body>
 </html>

@@ -86,6 +86,7 @@
     <label for="lp" style="display:block;margin-top:12px">الرقم السرى</label>
     <input id="lp" type="password" inputmode="numeric" autocomplete="current-password" required>
     <button type="submit">دخول</button>
+    <div style="margin-top:10px"><button type="button" id="troopForgot" style="background:none;border:0;color:#1f5c99;text-decoration:underline;cursor:pointer;padding:6px 0;font-size:.95rem;width:auto;margin:0">نسيت الرقم السرى؟</button></div>
   </form>
   <div id="loginMsg" class="msg"></div>
 </div>
@@ -285,6 +286,16 @@ async function api(action, data) {
   } finally { setBusy(false); }
 }
 
+/* a reset request goes to the system admin; the answer is the same whether or not the username exists */
+$('troopForgot').addEventListener('click', async () => {
+  const username = $('lu').value.trim();
+  if (!username) { msg('اكتب اسم المستخدم أولاً.', false, 'loginMsg'); return; }
+  try {
+    await fetch(API + '/public/resetRequest', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ kind: 'troop', username }) });
+  } catch (e) { /* the same answer below */ }
+  msg('تم إرسال طلبك إلى الإدارة. سيصلك رابط على بريد الفريق لاختيار رقم سرى جديد.', true, 'loginMsg');
+});
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
   setBusy(true);

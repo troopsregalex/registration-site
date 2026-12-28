@@ -3,242 +3,52 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>طلب فريق جديد</title>
+<title>منصة تسجيل الفرق والقادة</title>
 <style>
   body { font-family: system-ui, "Segoe UI", Tahoma, sans-serif; background: #f5f6f8; color: #1d2433; margin: 0; }
-  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+  main { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+  .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .brand img { width: 56px; height: 56px; }
+  .brand-text { font-weight: 700; line-height: 1.5; }
   h1 { font-size: 1.5rem; margin: 0 0 6px; }
-  p.lead { margin: 0 0 20px; color: #4a5366; line-height: 1.7; }
-  form { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-  label { display: block; font-weight: 600; margin: 14px 0 6px; }
-  .hint { font-weight: 400; color: #6b7385; font-size: .9rem; }
-  input, select { width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 1rem; border: 1px solid #c9ced9; border-radius: 8px; background: #fff; }
-  fieldset { border: 1px solid #c9ced9; border-radius: 8px; padding: 10px 12px; margin: 14px 0 0; }
-  legend { font-weight: 600; padding: 0 4px; }
-  .check { display: flex; width: 100%; box-sizing: border-box; align-items: center; justify-content: flex-start; direction: rtl; gap: 8px; font-weight: 400; margin: 6px 0; }
-  input[type=checkbox] { width: auto; padding: 0; margin: 0; flex: none; border: 0; }
-  #assocs { direction: rtl; text-align: right; }
-  #assocs input[type=checkbox] { width: auto; padding: 0; margin: 0; flex: none; border: 0; }
-  #assocs legend .hint { direction: rtl; unicode-bidi: isolate; }
-  button { margin-top: 20px; width: 100%; padding: 12px; font-size: 1.05rem; font-weight: 700; color: #fff; background: #1f5c99; border: 0; border-radius: 8px; cursor: pointer; }
-  button:disabled { background: #8aa6c4; cursor: default; }
-  .msg { margin-top: 16px; padding: 12px 14px; border-radius: 8px; line-height: 1.6; display: none; }
-  .msg.ok { background: #e7f5ea; color: #145a24; display: block; }
-  .msg.err { background: #fbe9e9; color: #8a1c1c; display: block; }
-  .brand { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
-  .brand img { width: 56px; height: 56px; object-fit: contain; flex: 0 0 auto; }
-  .brand-text { font-weight: 700; line-height: 1.3; color: #1d2433; }
-  .brand-text small { display: block; font-weight: 400; font-size: .8rem; color: #5a6478; }
-  header .brand { margin: 0; }
+  p.lead { margin: 0 0 22px; color: #4a5366; line-height: 1.7; }
+  .grid { display: grid; gap: 14px; }
+  a.card { display: block; background: #fff; border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,.08);
+    text-decoration: none; color: inherit; border-inline-start: 5px solid #1d4f91; }
+  a.card:hover, a.card:focus-visible { box-shadow: 0 3px 10px rgba(0,0,0,.14); }
+  a.card h2 { font-size: 1.15rem; margin: 0 0 6px; color: #1d4f91; }
+  a.card p { margin: 0; color: #4a5366; line-height: 1.6; font-size: .95rem; }
+  a.card.muted-card { border-inline-start-color: #8a93a6; }
+  a.card.muted-card h2 { color: #3b4357; }
 </style>
-<link rel="icon" href="assets/logo.png">
 </head>
 <body>
 <main>
-  <div class="brand"><img src="assets/logo.png" alt="شعار كشافة و مرشدات الاقباط الارثوذكس بالاسكندرية" width="56" height="56"><span class="brand-text">كشافة و مرشدات الاقباط الأرثوذكس بالإسكندرية<small>Coptic Orthodox Scouts &amp; Guides · Alexandria</small></span></div>
-  <h1>طلب فريق جديد</h1>
-  <p class="lead">املأ البيانات لطلب فريق كشفي للكنيسة. بعد مراجعة الطلب يرسل المسؤول اسم المستخدم والرقم السرى إلى مسؤول التسجيل.</p>
+  <div class="brand">
+    <img src="assets/logo.png" alt="شعار كشافة و مرشدات الاقباط الارثوذكس بالاسكندرية" width="56" height="56">
+    <span class="brand-text">كشافة و مرشدات الاقباط الأرثوذكس بالإسكندرية</span>
+  </div>
+  <h1>منصة تسجيل الفرق والقادة</h1>
+  <p class="lead">اختر ما تحتاجه:</p>
 
-  <form id="reqForm" novalidate>
-    <label for="section">القطاع</label>
-    <select id="section" required><option value="">اختر القطاع</option></select>
-
-    <label for="church">الكنيسة</label>
-    <select id="church" required disabled><option value="">اختر القطاع أولاً</option></select>
-    <div id="newChurchBox" style="display:none">
-      <label for="newSection">القطاع <span class="hint">(للكنيسة الجديدة)</span></label>
-      <select id="newSection"></select>
-      <label for="newChurch">اسم الكنيسة الجديدة</label>
-      <input id="newChurch" maxlength="200" autocomplete="off">
-      <p class="hint" style="margin:6px 0 0">ستظهر الكنيسة فى القائمة بعد أن يوافق عليها المسؤول.</p>
-    </div>
-
-    <label for="group">المجموعة</label>
-    <input id="group" maxlength="120" required autocomplete="off">
-
-    <label for="priest">الأب الكاهن المشرف</label>
-    <input id="priest" maxlength="120" required autocomplete="off">
-
-    <label for="leaderName">قائد المجموعة</label>
-    <input id="leaderName" maxlength="120" required autocomplete="off">
-
-    <label for="leaderPhone">رقم قائد المجموعة</label>
-    <input id="leaderPhone" type="tel" inputmode="tel" required autocomplete="off">
-
-    <label for="regOfficer">مسؤول التسجيل</label>
-    <input id="regOfficer" maxlength="120" required autocomplete="off">
-
-    <label for="regOfficerPhone">رقم مسؤول التسجيل <span class="hint">(يُرسل عليه اسم المستخدم والرقم السرى)</span></label>
-    <input id="regOfficerPhone" type="tel" inputmode="tel" required autocomplete="off">
-    <label for="regEmail">البريد الإلكترونى لمسؤول التسجيل <span class="hint">(يُرسل عليه اسم المستخدم والرقم السرى عند اعتماد الفريق)</span></label>
-    <input id="regEmail" type="email" required autocomplete="off" dir="ltr">
-    <label for="regUser">اسم المستخدم للدخول إلى صفحة الفريق <span class="hint">(حروف إنجليزية وأرقام، ٣ أحرف على الأقل)</span></label>
-    <input id="regUser" required autocomplete="off" dir="ltr" maxlength="60">
-    <label for="regPin">الرقم السرى للدخول <span class="hint">(٦ إلى ١٢ رقماً)</span></label>
-    <input id="regPin" type="password" inputmode="numeric" required autocomplete="new-password" minlength="6" maxlength="12">
-
-    <fieldset id="assocs">
-      <legend>الجمعية <span class="hint" dir="rtl">(جمعية واحدة، أو مرشدات مع جمعية أخرى)</span></legend>
-      <label class="check"><input type="checkbox" value="M"> بحرية</label>
-      <label class="check"><input type="checkbox" value="F"> مرشدات</label>
-      <label class="check"><input type="checkbox" value="Y"> فتيان</label>
-      <label class="check"><input type="checkbox" value="A"> جوية</label>
-    </fieldset>
-    <p id="notReady" class="hint" style="display:none;margin:8px 0 0"></p>
-    <div style="margin-top:12px">
-      <label class="check"><input type="checkbox" id="hasAssoc"> لدينا جمعية أهلية</label>
-      <div id="assocBox" style="display:none;margin-top:8px">
-        <label for="assocName">اسم الجمعية الأهلية</label>
-        <input id="assocName" maxlength="160" autocomplete="off">
-        <label for="assocAddress">عنوان الجمعية الأهلية</label>
-        <input id="assocAddress" maxlength="300" autocomplete="off">
-        <p class="hint" style="margin:6px 0 0">ستُضاف الجمعية إلى قائمة الهيئات المشرفة.</p>
-      </div>
-      <p class="hint" id="noAssocNote" style="margin:6px 0 0">إن لم يكن لديكم جمعية أهلية، يُعيّن المسؤول الهيئة المشرفة للفريق بعد المراجعة.</p>
-    </div>
-
-    <button type="submit" id="send">إرسال الطلب</button>
-    <div id="msg" class="msg" role="status"></div>
-  </form>
+  <div class="grid">
+    <a class="card" href="troop-signup.html">
+      <h2>استمارة تسجيل مجموعة كشفية</h2>
+      <p>لتسجيل فريق أو مجموعة كشفية جديدة، وإنشاء حساب الفريق لمتابعة أعضائه.</p>
+    </a>
+    <a class="card" href="leader.html">
+      <h2>تسجيل / تعديل بيانات قائد</h2>
+      <p>سجّل بياناتك بالرقم القومى ورقم سرى تختاره، ثم انضم إلى فريق أو عدّل بياناتك فيه.</p>
+    </a>
+    <a class="card" href="troop.html">
+      <h2>دخول الفريق</h2>
+      <p>لإدارة فريقك: التسجيل، والطلبات، ومتابعة القادة.</p>
+    </a>
+    <a class="card muted-card" href="admin.html">
+      <h2>لوحة الإدارة</h2>
+      <p>لمشرفى المنصة فقط.</p>
+    </a>
+  </div>
 </main>
-
-<script>
-/* The live platform web app (requests and admin API). */
-const API = 'https://92-242-188-178.sslip.io';
-const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
-
-const ERRORS = {
-  BAD_CHURCH: 'اختر الكنيسة من القائمة.',
-  BAD_ASSOCIATIONS: 'اختر الجمعية (١ أو ٢).',
-  CHURCH_LIMIT: 'وصلت هذه الكنيسة إلى الحد الأقصى (فريقان).',
-  TOO_MANY: 'تم إرسال طلبات كثيرة. حاول بعد قليل.',
-  NO_CHURCH_LIST: 'قائمة الكنائس غير متاحة الآن. حاول لاحقاً.',
-  BAD_STATE: 'حدث خطأ. حاول مرة أخرى.',
-  CHURCH_LISTED: 'هذه الكنيسة موجودة فى القائمة، اخترها منها.'
-};
-const $ = id => document.getElementById(id);
-const ARABIC_DIGITS = /[٠-٩]/g;
-
-function errorText(message) {
-  const code = String(message || '').split(':')[0];
-  if (code === 'REQUIRED') return 'أكمل كل الحقول المطلوبة.';
-  if (code === 'TOO_LONG') return 'نص أحد الحقول طويل جداً.';
-  if (code === 'BAD_PHONE') return 'رقم الهاتف غير صحيح (٨ إلى ١٥ رقماً).';
-  if (code === 'BAD_EMAIL') return 'البريد الإلكترونى غير صحيح.';
-  if (code === 'BAD_USERNAME') return 'اسم المستخدم: حروف إنجليزية وأرقام (٣ أحرف على الأقل).';
-  if (code === 'BAD_PIN') return 'الرقم السرى: من ٦ إلى ١٢ رقماً.';
-  if (code === 'USERNAME_TAKEN') return 'اسم المستخدم مستخدم من قبل. اختر اسماً آخر.';
-  return ERRORS[code] || 'حدث خطأ. حاول مرة أخرى.';
-}
-
-/** POST {action, data} as text/plain (no preflight) */
-async function call(action, data) {
-  const PUBLIC = {
-    formOptions: () => ['GET', '/public/form-options'],
-    troopList: () => ['POST', '/public/troopList', {}],
-    leaderRequestSubmit: d => ['POST', '/public/leaderRequestSubmit', d],
-    requestSubmit: d => ['POST', '/public/requestSubmit', d]
-  };
-  if (PUBLIC[action]) {
-    const [method, path, body] = PUBLIC[action](data || {});
-    const res = await fetch(API + path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
-    const out = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(out.error || 'ERROR');
-    return out;
-  }
-  /* the file upload is still on the Apps Script web app (Drive) */
-  const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action, data: data || {} }) });
-  const out = await res.json();
-  if (out.error) throw new Error(out.error);
-  return out.value;
-}
-
-let options = null;
-async function loadOptions() {
-  try {
-    options = await call('formOptions');
-    const sec = $('section');
-    options.sections.forEach(s => sec.add(new Option(s, s)));
-    sec.addEventListener('change', showChurches);
-    $('church').addEventListener('change', onChurchChange);
-    options.sections.forEach(x => $('newSection').add(new Option(x, x)));
-  } catch (e) {
-    show(errorText(e.message), false);
-  }
-}
-
-function showChurches() {
-  const chosen = $('section').value, church = $('church');
-  church.innerHTML = '';
-  church.add(new Option('اختر الكنيسة', ''));
-  options.churches.filter(c => c.section === chosen).forEach(c => church.add(new Option(c.church, c.church)));
-  church.add(new Option('كنيسة غير موجودة فى القائمة', '__new'));
-  church.disabled = !chosen;
-  $('newChurchBox').style.display = 'none';
-}
-function onChurchChange() {
-  const isNew = $('church').value === '__new';
-  $('newChurchBox').style.display = isNew ? 'block' : 'none';
-  if (isNew) { $('newSection').value = $('section').value; }
-}
-
-function show(text, ok) {
-  const m = $('msg');
-  m.textContent = text;
-  m.className = 'msg ' + (ok ? 'ok' : 'err');
-}
-
-/* the associations: one, or two only when مرشدات is one of them */
-function associationsOk(codes) { return codes.length <= 1 || (codes.length === 2 && codes.includes('F')); }
-const NOT_READY = { Y: 'فتيان', A: 'جوية' };
-function noteNotReady() {
-  const late = [...document.querySelectorAll('#assocs input:checked')].map(x => x.value).filter(c => NOT_READY[c]);
-  const p = $('notReady');
-  p.style.display = late.length ? 'block' : 'none';
-  p.textContent = late.length ? 'نماذج ' + late.map(c => NOT_READY[c]).join(' و') + ' لم تكتمل بعد. يمكنك إرسال البيانات الآن، وستُفعّل النماذج لاحقاً.' : '';
-}
-$('hasAssoc').addEventListener('change', () => { $('assocBox').style.display = $('hasAssoc').checked ? 'block' : 'none'; $('noAssocNote').style.display = $('hasAssoc').checked ? 'none' : 'block'; });
-document.querySelectorAll('#assocs input[type=checkbox]').forEach(cb => cb.addEventListener('change', () => {
-  const picked = [...document.querySelectorAll('#assocs input:checked')].map(x => x.value);
-  noteNotReady();
-  if (!associationsOk(picked)) {
-    cb.checked = false;
-    show('تختار جمعية واحدة، أو جمعيتين فقط إذا كانت إحداهما مرشدات.', false);
-  } else if ($('msg').classList.contains('err') && $('msg').textContent.startsWith('تختار')) {
-    show('', true); $('msg').className = 'msg';
-  }
-}));
-
-$('reqForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const picked = [...document.querySelectorAll('#assocs input:checked')].map(x => x.value);
-  const isNew = $('church').value === '__new';
-  const data = {
-    section: isNew ? $('newSection').value : $('section').value,
-    church: isNew ? $('newChurch').value.trim() : $('church').value,
-    newChurch: isNew,
-    group: $('group').value.trim(), priest: $('priest').value.trim(),
-    leaderName: $('leaderName').value.trim(), leaderPhone: $('leaderPhone').value.trim(),
-    regOfficer: $('regOfficer').value.trim(), regOfficerPhone: $('regOfficerPhone').value.trim(),
-    email: $('regEmail').value.trim(), username: $('regUser').value.trim().toLowerCase(), pin: $('regPin').value,
-    associations: picked,
-    hasAssoc: $('hasAssoc').checked, assocName: $('assocName').value.trim(), assocAddress: $('assocAddress').value.trim()
-  };
-  if (!data.hasAssoc) { delete data.assocName; delete data.assocAddress; }
-  if (Object.entries(data).some(([k, v]) => k !== 'hasAssoc' && k !== 'newChurch' && (v === '' || (Array.isArray(v) && !v.length)))) { show(errorText('REQUIRED:all'), false); return; }
-  const btn = $('send'); btn.disabled = true;
-  try {
-    await call('requestSubmit', data);
-    $('hasAssoc').checked = false; $('assocBox').style.display = 'none';
-    $('reqForm').reset(); $('church').innerHTML = ''; $('church').disabled = true; $('newChurchBox').style.display = 'none';
-    show('تم استلام الطلب. سيتواصل معكم المسؤول بعد المراجعة.', true);
-  } catch (err) {
-    show(errorText(err.message), false);
-  } finally { btn.disabled = false; }
-});
-
-loadOptions();
-</script>
 </body>
 </html>
