@@ -76,6 +76,7 @@
       <button data-tab="requests">الطلبات</button>
       <button data-tab="troops">الفرق</button>
       <button data-tab="admins">المشرفون</button>
+      <button data-tab="directory">الدليل</button>
       <button data-tab="churches">الكنائس</button>
       <button data-tab="links">الروابط</button>
       <button id="refreshAll" type="button" title="تحديث الصفحة الحالية من الخادم">تحديث</button>
@@ -142,6 +143,19 @@
         <label>اسم الكنيسة <input id="chName" required maxlength="200" style="min-width:320px"></label>
         <button class="act" type="submit">إضافة</button>
       </form>
+    </section>
+
+    <section id="tab-directory" class="card hidden">
+      <h2>الدليل</h2>
+      <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap">
+        <label><input type="checkbox" id="rulesGirls"> السماح بالبنات فى الكشافة البحرية (SS)</label>
+        <button class="act" type="button" id="rulesSave">حفظ القاعدة</button>
+        <span id="rulesMsg" class="msg"></span>
+      </div>
+      <h3>الفرق</h3>
+      <div id="teamsDir"></div>
+      <h3>تسجيل القادة (حسب الموسم)</h3>
+      <div id="regDir"></div>
     </section>
 
     <section id="tab-admins" class="card hidden">
@@ -254,7 +268,7 @@ const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspU
 /* the admin actions now on the API (api/src/platform.js); anything else still goes to the Apps Script web app */
 const ADMIN_ON_API = ['resetList', 'resetSend', 'troopLoginCreate', 'platformLoad', 'dashboardQueue', 'batchReview', 'batchFormsFile', 'requestsList', 'requestUpdate', 'requestDelete',
   'requestSet', 'churchesAdmin', 'churchAdd', 'sponsorsList', 'sponsorAdd', 'sponsorUpdate', 'sponsorDelete', 'sponsorSetStatus',
-  'wsCreate', 'wsResetPin', 'wsSetStatus', 'wsUpdate', 'wsDelete', 'wsImportMembers', 'rebuildIndex', 'adminInvite', 'adminsList', 'regPeriodGet', 'regPeriodSet'];
+  'wsCreate', 'wsResetPin', 'wsSetStatus', 'wsUpdate', 'wsDelete', 'wsImportMembers', 'rebuildIndex', 'adminInvite', 'adminsList', 'regPeriodGet', 'regPeriodSet', 'teamsDirectory', 'leaderRegistrations', 'rulesGet', 'rulesSet'];
 const AFF = { M: 'بحرية', F: 'مرشدات', Y: 'فتيان', A: 'جوية' };
 const STATUS = { submitted: 'مرسلة', approved: 'موافق عليها', stamped: 'مختومة', ready: 'جاهزة للاستلام', picked_up: 'تم الاستلام', registered: 'مسجلة', returned: 'مرتجعة' };
 const REQ = { new: 'جديد', approved: 'موافق عليه', created: 'تم إنشاء الفريق', rejected: 'مرفوض' };
@@ -343,7 +357,7 @@ async function start() {
 document.querySelectorAll('nav button[data-tab]').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
 function show(tab) {
   document.querySelectorAll('nav button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  ['queue', 'requests', 'troops', 'churches', 'links', 'admins'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== tab));
+  ['queue', 'requests', 'troops', 'churches', 'links', 'admins', 'directory'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== tab));
   msg('', true);
   if (tab === 'queue') loadQueue();
   if (tab === 'requests') loadRequests();
@@ -436,7 +450,7 @@ $('review').addEventListener('click', async e => {
 });
 $('queueRefresh').addEventListener('click', () => loadQueue());
 /* refresh button in the header: reloads the open tab from the server */
-const TAB_LOADERS = { queue: () => loadQueue(), requests: () => loadRequests(), troops: () => loadTroops(), churches: () => loadChurches(), admins: () => loadAdmins() };
+const TAB_LOADERS = { queue: () => loadQueue(), requests: () => loadRequests(), troops: () => loadTroops(), churches: () => loadChurches(), admins: () => loadAdmins(), directory: () => loadDirectory() };
 $('refreshAll').addEventListener('click', async () => {
   const tab = (document.querySelector('nav button.on') || {}).dataset || {};
   try { await (TAB_LOADERS[tab.tab] || loadQueue)(); msg('تم التحديث.', true); } catch (e) { msg(explain(e), false); }
@@ -903,6 +917,26 @@ $('rebuild').addEventListener('click', async () => {
 });
 
 if (token) start().catch(() => { sessionStorage.removeItem('adminToken'); token = ''; });
+
+/* ---- directory: teams with entity, and every leader's registrations by season ---- */
+const ENTITY_NAME = { SS: 'الكشافة البحرية (SS)', WAGGGS: 'الكشافة النسائية (WAGGGS)' };
+async function loadDirectory() {
+  const [rules, teams, regs] = await Promise.all([api('rulesGet'), api('teamsDirectory'), api('leaderRegistrations')]);
+  $('rulesGirls').checked = !!rules.allowGirlsSeaScouts;
+  $('teamsDir').innerHTML = teams.teams.length
+    ? `<table><thead><tr><th>الرمز</th><th>الفرقة</th><th>الجهة</th><th>المرحلة</th><th>الفريق</th><th>الحالة</th></tr></thead><tbody>${teams.teams.map(t =>
+      `<tr><td dir="ltr">${esc(t.code || '—')}</td><td>${esc(t.troopName)}</td><td>${esc(ENTITY_NAME[t.entity] || t.entity)}</td><td>${esc(t.stage)}</td><td>${esc(t.number)}</td><td>${esc(STATUS[t.status] || t.status || '—')}</td></tr>`).join('')}</tbody></table>`
+    : '<p class="muted">لا توجد فرق.</p>';
+  $('regDir').innerHTML = regs.registrations.length
+    ? `<table><thead><tr><th>الاسم</th><th>الرقم القومى</th><th>الرقم الكشفى الموحد</th><th>الموسم</th><th>رقم القيد</th><th>الفرقة</th></tr></thead><tbody>${regs.registrations.map(r =>
+      `<tr><td>${esc(r.name || '—')}</td><td dir="ltr">${esc(r.nid)}</td><td dir="ltr">${esc(r.unifiedNo || '—')}</td><td dir="ltr">${esc(r.season)}</td><td dir="ltr">${esc(r.regNo)}</td><td>${esc(r.troopName)}</td></tr>`).join('')}</tbody></table>`
+    : '<p class="muted">لا يوجد تسجيل بعد.</p>';
+}
+$('rulesSave').addEventListener('click', async () => {
+  $('rulesMsg').textContent = '';
+  try { await api('rulesSet', { allowGirlsSeaScouts: $('rulesGirls').checked }); $('rulesMsg').className = 'msg ok'; $('rulesMsg').textContent = 'تم حفظ القاعدة.'; }
+  catch (err) { $('rulesMsg').className = 'msg err'; $('rulesMsg').textContent = explain(err); }
+});
 
 /* ---- system admins: invite by email ---- */
 const MONTH_NAMES_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];

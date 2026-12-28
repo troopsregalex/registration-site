@@ -143,6 +143,7 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
         <div><label for="mobile">الموبايل</label><input id="mobile" type="tel" inputmode="tel" required autocomplete="tel" maxlength="11"></div>
         <div><label for="phone">رقم الهاتف <span class="hint">(اختياري)</span></label><input id="phone" type="tel" inputmode="tel" maxlength="11"></div>
         <div class="full"><label for="emailPersonal">البريد الإلكترونى <span class="hint">(اختياري)</span></label><input id="emailPersonal" type="email" dir="ltr" autocomplete="email" maxlength="75"></div>
+        <div class="full"><label for="unifiedNo">الرقم الكشفى الموحد <span class="hint">(اختياري، يجرى تطبيقه تدريجياً)</span></label><input id="unifiedNo" inputmode="numeric" maxlength="20" dir="ltr"></div>
       </div>
     </fieldset>
 
@@ -392,6 +393,7 @@ $('leaderForm').addEventListener('submit', async e => {
     const data = Object.assign({
       workspaceId, gender, nameAr, nameEn: v('nameEn'), nid, idIssueDate: v('idIssueDate'), birthPlace: v('birthPlace'),
       address: v('address'), mobile, phone: v('phone'), emailPersonal: v('emailPersonal'), job: v('job'), jobSector: v('jobSector'),
+      unifiedNo: v('unifiedNo'),
       qualification: v('qualification'), qualDate: v('qualDate'), gradFrom: v('gradFrom'), scoutQual: v('scoutQual'), scoutQualDate: v('scoutQualDate'),
     }, files);
     if (!files.scoutQualCert) delete data.scoutQualCert;

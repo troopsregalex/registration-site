@@ -245,6 +245,8 @@ const ROUTE = {
   teamForms: d => ['GET', '/teams/' + encodeURIComponent(d.teamId) + '/forms'],
   submit: d => ['POST', '/batches', d],
   leaderFile: d => ['POST', '/action/leaderFile', d],
+  proofUpload: d => ['POST', '/action/proofUpload', d],
+  batchStep: d => ['POST', '/batches/' + encodeURIComponent(d.id) + '/step', { step: d.step, leaders: d.leaders, proof: d.proof }],
   leaderRequestReview: d => ['POST', '/action/leaderRequestReview', d],
   teamsCreateAll: d => ['POST', '/action/teamsCreateAll', d],
   teamsPlace: d => ['POST', '/action/teamsPlace', d]
@@ -488,12 +490,74 @@ function renderSend(g) {
     <button class="act" type="button" id="btnSend" ${n ? '' : 'disabled'}>إرسال ${n} فريق للتسجيل</button>
     <div class="muted">لن تُعدَّل الفرق بعد الإرسال حتى يعيدها المسؤول أو تكتمل.</div>`;
 }
+/* the leaders of a batch's teams, one per national ID */
+function batchLeaders(row) {
+  const ids = new Set();
+  rowsOf('teams').filter(t => (row.teamIds || []).indexOf(t.id) >= 0)
+    .forEach(t => ['leaderId', 'assistantId', 'assistant2Id'].forEach(k => { if (t[k]) ids.add(t[k]); }));
+  const seen = new Set();
+  return rowsOf('leaders').filter(l => ids.has(l.id) && l.nid).filter(l => { if (seen.has(l.nid)) return false; seen.add(l.nid); return true; });
+}
+let REG_OPEN = null;
+function regForm(x) {
+  const ls = batchLeaders(x);
+  if (!ls.length) return '<p class="muted">لا يوجد قادة فى هذه الدفعة.</p>';
+  return `<div class="card" style="margin:8px 0"><p><b>أرقام القيد للقادة — موسم ${esc(x.regYear)}</b></p>
+    ${ls.map(l => `<div style="display:flex;gap:10px;align-items:center;margin:6px 0"><span style="min-width:14rem">${esc(l.nameAr || '—')}</span>
+      <span dir="ltr" style="min-width:12rem">${esc(l.nid)}</span><input data-reg-nid="${esc(l.nid)}" placeholder="رقم القيد" dir="ltr" style="width:10rem"></div>`).join('')}
+    <p><label>إثبات التسجيل (PDF أو صورة)</label> <input type="file" id="regFile" accept="application/pdf,image/jpeg,image/png"></p>
+    <button class="act" type="button" data-act="regSave" data-id="${esc(x.id)}" data-year="${esc(x.regYear)}">حفظ التسجيل</button>
+    <div class="msg" id="regMsg"></div></div>`;
+}
 function renderBatches(g) {
   const rows = rowsOf('submissions').filter(x => x.gender === g).sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
-  $('batches').innerHTML = rows.length ? '<h3>الدفعات</h3><table><thead><tr><th>السنة</th><th>الحالة</th><th>الملاحظة</th></tr></thead><tbody>' +
-    rows.map(x => `<tr><td>${esc(x.regYear)}</td><td>${esc(BATCH_STATUS[x.status] || x.status)}</td><td>${esc(x.note || '')}</td></tr>`).join('') + '</tbody></table>' : '';
+  if (!rows.length) { $('batches').innerHTML = ''; return; }
+  $('batches').innerHTML = '<h3>الدفعات</h3><table><thead><tr><th>السنة</th><th>الحالة</th><th>الملاحظة</th><th>الإجراء</th></tr></thead><tbody>' +
+    rows.map(x => {
+      let act = '';
+      if (x.status === 'ready') act = `<button class="act" type="button" data-act="pickup" data-id="${esc(x.id)}">تم الاستلام</button>`;
+      if (x.status === 'picked_up') act = `<button class="act" type="button" data-act="regOpen" data-id="${esc(x.id)}">تسجيل الفريق وإثباته</button>`;
+      const form = REG_OPEN === x.id && x.status === 'picked_up' ? regForm(x) : '';
+      return `<tr><td>${esc(x.regYear)}</td><td>${esc(BATCH_STATUS[x.status] || x.status)}</td><td>${esc(x.note || '')}</td><td>${act}</td></tr>` +
+        (form ? `<tr><td colspan="4">${form}</td></tr>` : '');
+    }).join('') + '</tbody></table>';
 }
-
+$('batches').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  if (b.dataset.act === 'regOpen') { REG_OPEN = REG_OPEN === b.dataset.id ? null : b.dataset.id; dashRender(); return; }
+  if (b.dataset.act === 'pickup') {
+    b.disabled = true;
+    try { await api('batchStep', { id: b.dataset.id, step: 'pickup' }); await dashLoad(); msg('تم تسجيل الاستلام.', true); }
+    catch (err) { msg(explain(err), false); } finally { b.disabled = false; }
+    return;
+  }
+  if (b.dataset.act === 'regSave') saveRegistration(b);
+});
+function readB64File(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1] || '');
+    r.onerror = () => reject(new Error('READ'));
+    r.readAsDataURL(file);
+  });
+}
+async function saveRegistration(b) {
+  const box = $('regMsg'), id = b.dataset.id, year = b.dataset.year;
+  const leaders = [...document.querySelectorAll('[data-reg-nid]')].map(i => ({ nid: i.dataset.regNid, regNo: i.value.trim(), regYear: year }));
+  const f = $('regFile').files[0];
+  let why = '';
+  if (leaders.some(l => !l.regNo)) why = 'اكتب رقم القيد لكل قائد.';
+  else if (!f) why = 'ارفع إثبات التسجيل.';
+  else if (f.size > 2900000) why = 'الملف كبير جداً (الحد حوالى 2.9 ميجا).';
+  if (why) { box.className = 'msg err'; box.textContent = why; return; }
+  b.disabled = true; box.textContent = '';
+  try {
+    const up = await api('proofUpload', { mime: f.type, b64: await readB64File(f) });
+    await api('batchStep', { id, step: 'register', leaders, proof: { fileId: up.fileId, mime: up.mime } });
+    REG_OPEN = null; await dashLoad(); msg('تم حفظ التسجيل.', true);
+  } catch (err) { box.className = 'msg err'; box.textContent = explain(err); }
+  finally { b.disabled = false; }
+}
 document.querySelectorAll('.gtabs button[data-g]').forEach(b => b.addEventListener('click', () => { DASH.gender = b.dataset.g; hideBoxes(); dashRender(); }));
 function hideBoxes() { $('teamBox').classList.add('hidden'); $('memberBox').classList.add('hidden'); }
 function fillLeaderSelects(sel) {
