@@ -64,7 +64,7 @@
     <input id="lp" type="password" inputmode="numeric" autocomplete="current-password" required>
     <button type="submit">دخول</button>
   </form>
-  <div id="loginMsg" class="msg"></div>
+  <div id="loginMsg" class="msg" role="status"></div>
 </div>
 
 <div id="app" class="hidden">
@@ -150,7 +150,7 @@
       <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap">
         <label><input type="checkbox" id="rulesGirls"> السماح بالبنات فى الكشافة البحرية (SS)</label>
         <button class="act" type="button" id="rulesSave">حفظ القاعدة</button>
-        <span id="rulesMsg" class="msg"></span>
+        <span id="rulesMsg" class="msg" role="status"></span>
       </div>
       <h3>الفرق</h3>
       <div id="teamsDir"></div>
@@ -174,14 +174,14 @@
       <h3>طلبات الرقم السرى</h3>
       <p class="muted">طلبات من القادة وأسماء المستخدمين الذين نسوا رقمهم السرى. أرسل الرابط ليختاروا رقماً جديداً (صالح 48 ساعة ولمرة واحدة).</p>
       <div id="resetList"></div>
-      <div id="resetMsg" class="msg"></div>
+      <div id="resetMsg" class="msg" role="status"></div>
       <details style="margin:10px 0"><summary>إنشاء دخول لفريق ليس له دخول بعد</summary>
         <form id="tlForm" style="margin-top:8px">
           <div class="row"><input id="tlCode" placeholder="رمز الفريق (مثال T002)" dir="ltr">
           <input id="tlUser" placeholder="اسم المستخدم" dir="ltr">
           <input id="tlEmail" placeholder="بريد الفريق" dir="ltr" type="email">
           <button class="act" type="submit">إنشاء</button></div>
-          <div id="tlMsg" class="msg"></div>
+          <div id="tlMsg" class="msg" role="status"></div>
         </form>
       </details>
       <h3>فترة التسجيل</h3>
@@ -931,8 +931,8 @@ async function loadDirectory() {
       `<tr><td dir="ltr">${esc(t.code || '—')}</td><td>${esc(t.troopName)}</td><td>${esc(ENTITY_NAME[t.entity] || t.entity)}</td><td>${esc(t.stage)}</td><td>${esc(t.number)}</td><td>${esc(STATUS[t.status] || t.status || '—')}</td></tr>`).join('')}</tbody></table>`
     : '<p class="muted">لا توجد فرق.</p>';
   $('regDir').innerHTML = regs.registrations.length
-    ? `<table><thead><tr><th>الاسم</th><th>الرقم القومى</th><th>الرقم الكشفى الموحد</th><th>الموسم</th><th>رقم القيد</th><th>الفرقة</th></tr></thead><tbody>${regs.registrations.map(r =>
-      `<tr><td>${esc(r.name || '—')}</td><td dir="ltr">${esc(r.nid)}</td><td dir="ltr">${esc(r.unifiedNo || '—')}</td><td dir="ltr">${esc(r.season)}</td><td dir="ltr">${esc(r.regNo)}</td><td>${esc(r.troopName)}</td></tr>`).join('')}</tbody></table>`
+    ? `<table><thead><tr><th>الاسم</th><th>الرقم القومى</th><th>الرقم الكشفى الموحد</th><th>الدور</th><th>الموسم</th><th>رقم القيد</th><th>الفرقة</th></tr></thead><tbody>${regs.registrations.map(r =>
+      `<tr><td>${esc(r.name || '—')}</td><td dir="ltr">${esc(r.nid)}</td><td dir="ltr">${esc(r.unifiedNo || '—')}</td><td>${r.role === 'member' ? 'عضو' : 'قائد'}</td><td dir="ltr">${esc(r.season)}</td><td dir="ltr">${esc(r.regNo)}</td><td>${esc(r.troopName)}</td></tr>`).join('')}</tbody></table>`
     : '<p class="muted">لا يوجد تسجيل بعد.</p>';
 }
 $('rulesSave').addEventListener('click', async () => {

@@ -88,7 +88,7 @@
     <button type="submit">دخول</button>
     <div style="margin-top:10px"><button type="button" id="troopForgot" style="background:none;border:0;color:#1f5c99;text-decoration:underline;cursor:pointer;padding:6px 0;font-size:.95rem;width:auto;margin:0">نسيت الرقم السرى؟</button></div>
   </form>
-  <div id="loginMsg" class="msg"></div>
+  <div id="loginMsg" class="msg" role="status"></div>
 </div>
 
 <div id="app" class="hidden">
@@ -224,7 +224,7 @@
         <div id="importBox" class="panel hidden"></div>
         <div class="tablewrap">
           <table id="memTable">
-            <thead><tr><th><input type="checkbox" id="memAll" aria-label="اختيار الكل"></th><th>#</th><th>الاسم رباعي</th><th class="col-detail">الرقم القومى</th><th class="col-detail">العنوان</th><th class="col-detail">الموبايل</th><th>الميلاد</th><th>السن</th><th>المرحلة</th><th>الفريق</th><th>نشط</th><th></th></tr></thead>
+            <thead><tr><th><input type="checkbox" id="memAll" aria-label="اختيار الكل"></th><th>#</th><th>الاسم رباعي</th><th class="col-detail">الرقم القومى</th><th class="col-detail">العنوان</th><th class="col-detail">الموبايل</th><th>الميلاد</th><th>السن</th><th>المرحلة</th><th>الفريق</th><th>نشط</th><th>التسجيل</th><th></th></tr></thead>
             <tbody id="memBody"></tbody>
           </table>
         </div>
@@ -482,44 +482,44 @@ function sendTeamIds(g) {
   return rowsOf('teams').filter(t => (t.gender || 'M') === g && !locked[t.id] && !UNPICKED.has(t.id)).map(t => t.id);
 }
 function renderSend(g) {
-  const batches = rowsOf('submissions').filter(x => x.gender === g && x.status !== 'returned');
-  if (batches.length) { $('sendBar').innerHTML = `<b>تم إرسال الدفعة</b> — ${esc(BATCH_STATUS[batches[0].status] || batches[0].status)}`; return; }
   const y = new Date().getFullYear(), defY = new Date().getMonth() >= 5 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
-  const n = sendTeamIds(g).length;
-  $('sendBar').innerHTML = `<div class="row"><label style="margin:0">سنة التسجيل للدفعة <input id="sendYear" value="${defY}" style="width:150px"></label>
-    <button class="act" type="button" id="btnSend" ${n ? '' : 'disabled'}>إرسال ${n} فريق للتسجيل</button>
-    <div class="muted">لن تُعدَّل الفرق بعد الإرسال حتى يعيدها المسؤول أو تكتمل.</div>`;
-}
-/* the leaders of a batch's teams, one per national ID */
-function batchLeaders(row) {
-  const ids = new Set();
-  rowsOf('teams').filter(t => (row.teamIds || []).indexOf(t.id) >= 0)
-    .forEach(t => ['leaderId', 'assistantId', 'assistant2Id'].forEach(k => { if (t[k]) ids.add(t[k]); }));
-  const seen = new Set();
-  return rowsOf('leaders').filter(l => ids.has(l.id) && l.nid).filter(l => { if (seen.has(l.nid)) return false; seen.add(l.nid); return true; });
+  const ids = sendTeamIds(g);
+  /* each team is its own request, so the admin can return one team and approve the others.
+     A team goes to the admin only with full data: the teams with errors are listed with their reasons and are not sent */
+  const blocked = ids.map(id => ({ t: rowsOf('teams').find(x => x.id === id), errs: ((DASH.checks || {})[id] || []).filter(c => c.level === 'e') })).filter(b => b.errs.length);
+  const n = ids.length - blocked.length;
+  const reasons = blocked.length ? `<div class="msg err" role="status" style="margin:8px 0"><b>لا يمكن الإرسال قبل استكمال البيانات:</b>
+    ${blocked.map(b => `<div><b>${esc(b.t ? teamLabelOf(b.t) : '')}</b><ul style="margin:4px 0">${b.errs.map(c => `<li>${esc(c.text)}</li>`).join('')}</ul></div>`).join('')}</div>` : '';
+  $('sendBar').innerHTML = `${reasons}<div class="row"><label style="margin:0">سنة التسجيل للدفعة <input id="sendYear" value="${defY}" style="width:150px"></label>
+    <button class="act" type="button" id="btnSend" ${n ? '' : 'disabled'}>إرسال ${n} فريق للتسجيل (طلب لكل فريق)</button>
+    <div class="muted">كل فريق يُرسل بطلب مستقل: يمكن للمسؤول إرجاع فريق واحد وقبول الباقى. لن تُعدَّل الفرق بعد الإرسال حتى يعيدها المسؤول أو تكتمل.</div>`;
 }
 let REG_OPEN = null;
+function teamLabelShort(t) { return `${t.stage} — فريق ${t.number}${t.code ? ' · ' + t.code : ''}`; }
+/* one registration number and one receipt for each team; its leaders and members get the same number */
 function regForm(x) {
-  const ls = batchLeaders(x);
-  if (!ls.length) return '<p class="muted">لا يوجد قادة فى هذه الدفعة.</p>';
-  return `<div class="card" style="margin:8px 0"><p><b>أرقام القيد للقادة — موسم ${esc(x.regYear)}</b></p>
-    ${ls.map(l => `<div style="display:flex;gap:10px;align-items:center;margin:6px 0"><span style="min-width:14rem">${esc(l.nameAr || '—')}</span>
-      <span dir="ltr" style="min-width:12rem">${esc(l.nid)}</span><input data-reg-nid="${esc(l.nid)}" placeholder="رقم القيد" dir="ltr" style="width:10rem"></div>`).join('')}
-    <p><label>إثبات التسجيل (PDF أو صورة)</label> <input type="file" id="regFile" accept="application/pdf,image/jpeg,image/png"></p>
+  const ts = rowsOf('teams').filter(t => (x.teamIds || []).indexOf(t.id) >= 0);
+  if (!ts.length) return '<p class="muted">لا توجد فرق فى هذه الدفعة.</p>';
+  return `<div class="card" style="margin:8px 0"><p><b>تسجيل الفرق — موسم ${esc(x.regYear)}</b> <span class="muted">رقم القيد وإثبات واحد لكل فريق، ويسرى على قادته وأعضائه.</span></p>
+    ${ts.map(t => `<div class="regTeam" data-reg-team="${esc(t.id)}" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0;padding-bottom:8px;border-bottom:1px solid #eee">
+      <span style="min-width:16rem">${esc(teamLabelShort(t))}</span>
+      <input data-reg-no placeholder="رقم القيد" dir="ltr" style="width:10rem">
+      <input data-reg-file type="file" accept="application/pdf,image/jpeg,image/png"></div>`).join('')}
     <button class="act" type="button" data-act="regSave" data-id="${esc(x.id)}" data-year="${esc(x.regYear)}">حفظ التسجيل</button>
-    <div class="msg" id="regMsg"></div></div>`;
+    <div class="msg" id="regMsg" role="status"></div></div>`;
 }
 function renderBatches(g) {
   const rows = rowsOf('submissions').filter(x => x.gender === g).sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
   if (!rows.length) { $('batches').innerHTML = ''; return; }
-  $('batches').innerHTML = '<h3>الدفعات</h3><table><thead><tr><th>السنة</th><th>الحالة</th><th>الملاحظة</th><th>الإجراء</th></tr></thead><tbody>' +
+  $('batches').innerHTML = '<h3>الطلبات</h3><table><thead><tr><th>السنة</th><th>الفريق</th><th>الحالة</th><th>الملاحظة</th><th>الإجراء</th></tr></thead><tbody>' +
     rows.map(x => {
       let act = '';
       if (x.status === 'ready') act = `<button class="act" type="button" data-act="pickup" data-id="${esc(x.id)}">تم الاستلام</button>`;
       if (x.status === 'picked_up') act = `<button class="act" type="button" data-act="regOpen" data-id="${esc(x.id)}">تسجيل الفريق وإثباته</button>`;
       const form = REG_OPEN === x.id && x.status === 'picked_up' ? regForm(x) : '';
-      return `<tr><td>${esc(x.regYear)}</td><td>${esc(BATCH_STATUS[x.status] || x.status)}</td><td>${esc(x.note || '')}</td><td>${act}</td></tr>` +
-        (form ? `<tr><td colspan="4">${form}</td></tr>` : '');
+      const teamsTxt = rowsOf('teams').filter(t => (x.teamIds || []).indexOf(t.id) >= 0).map(teamLabelShort).join('، ');
+      return `<tr><td>${esc(x.regYear)}</td><td>${esc(teamsTxt)}</td><td>${esc(BATCH_STATUS[x.status] || x.status)}</td><td>${esc(x.note || '')}</td><td>${act}</td></tr>` +
+        (form ? `<tr><td colspan="5">${form}</td></tr>` : '');
     }).join('') + '</tbody></table>';
 }
 $('batches').addEventListener('click', async e => {
@@ -543,17 +543,21 @@ function readB64File(file) {
 }
 async function saveRegistration(b) {
   const box = $('regMsg'), id = b.dataset.id, year = b.dataset.year;
-  const leaders = [...document.querySelectorAll('[data-reg-nid]')].map(i => ({ nid: i.dataset.regNid, regNo: i.value.trim(), regYear: year }));
-  const f = $('regFile').files[0];
+  const rows = [...document.querySelectorAll('.regTeam')];
+  const items = rows.map(r => ({ teamId: r.dataset.regTeam, regNo: r.querySelector('[data-reg-no]').value.trim(), file: r.querySelector('[data-reg-file]').files[0] }));
   let why = '';
-  if (leaders.some(l => !l.regNo)) why = 'اكتب رقم القيد لكل قائد.';
-  else if (!f) why = 'ارفع إثبات التسجيل.';
-  else if (f.size > 2900000) why = 'الملف كبير جداً (الحد حوالى 2.9 ميجا).';
+  if (items.some(i => !i.regNo)) why = 'اكتب رقم القيد لكل فريق.';
+  else if (items.some(i => !i.file)) why = 'ارفع إثبات التسجيل لكل فريق.';
+  else if (items.some(i => i.file.size > 2900000)) why = 'أحد الملفات كبير جداً (الحد حوالى 2.9 ميجا).';
   if (why) { box.className = 'msg err'; box.textContent = why; return; }
   b.disabled = true; box.textContent = '';
   try {
-    const up = await api('proofUpload', { mime: f.type, b64: await readB64File(f) });
-    await api('batchStep', { id, step: 'register', leaders, proof: { fileId: up.fileId, mime: up.mime } });
+    const teams = [];
+    for (const i of items) {
+      const up = await api('proofUpload', { mime: i.file.type, b64: await readB64File(i.file) });
+      teams.push({ teamId: i.teamId, regNo: i.regNo, regYear: year, proof: { fileId: up.fileId, mime: up.mime } });
+    }
+    await api('batchStep', { id, step: 'register', teams });
     REG_OPEN = null; await dashLoad(); msg('تم حفظ التسجيل.', true);
   } catch (err) { box.className = 'msg err'; box.textContent = explain(err); }
   finally { b.disabled = false; }
@@ -817,12 +821,13 @@ function renderMembersPane() {
       <td>${esc(t ? t.stage : '')}</td>
       <td><select data-k="teamId" aria-label="الفريق" ${lk ? 'disabled' : ''}><option value="">— بدون فريق —</option>${teams.map(x => `<option value="${esc(x.id)}"${x.id === m.teamId ? ' selected' : ''}>${esc(teamLabelOf(x))}</option>`).join('')}</select></td>
       <td><input data-k="active" type="checkbox"${m.active !== false ? ' checked' : ''} aria-label="نشط" ${lk ? 'disabled' : ''}></td>
+      <td class="muted" dir="ltr">${regTextOf(m.nid)}</td>
       <td>${lk ? '' : '<button class="act warn" type="button" data-act="delMember">✕</button>'}</td></tr>`;
   };
   /* one flat list of members, no team groups */
   $('memBody').innerHTML = shown.length
     ? shown.map((m, i) => rowOf(m, i)).join('')
-    : '<tr><td colspan="12" class="muted">لا يوجد أعضاء. أضف عضواً، أو استورد من Excel.</td></tr>';
+    : '<tr><td colspan="13" class="muted">لا يوجد أعضاء. أضف عضواً، أو استورد من Excel.</td></tr>';
   updateBulk(shown.map(m => m.id));
 }
 /* the members selected for bulk actions (kept while the list is filtered or redrawn) */
@@ -1039,8 +1044,9 @@ function listOpts(list, cur) {
   const items = cur && !list.includes(cur) ? [cur].concat(list) : list.slice();
   return '<option value="">— اختر —</option>' + items.map(x => `<option value="${esc(x)}"${x === cur ? ' selected' : ''}>${list.includes(x) ? esc(x) : '⚠ ' + esc(x) + ' (غير مطابق)'}</option>`).join('');
 }
-/* the registration numbers of a leader's national ID, newest season first */
+/* the registration numbers of a national ID, newest season first */
 function regsOfNid(nid) { return (DASH.regs || []).filter(r => r.nid === nid); }
+function regTextOf(nid) { return regsOfNid(nid).map(x => x.regNo + ' · ' + x.season).join('، '); }
 function renderLeadersPane() {
   const g = DASH.gender, q = String($('leaderSearch').value || '').trim().toLowerCase(), iss = $('leaderIssue').value;
   const all = leadersOf(g);
@@ -1092,15 +1098,21 @@ $('btnExportLeaders').addEventListener('click', async () => {
 
 $('sendBar').addEventListener('click', async e => {
   if (!e.target.closest('#btnSend')) return;
-  const regYear = $('sendYear').value.trim(), g = DASH.gender, teamIds = sendTeamIds(g);
+  const b = e.target.closest('#btnSend');
+  const regYear = $('sendYear').value.trim(), g = DASH.gender;
+  const teamIds = sendTeamIds(g).filter(id => !((DASH.checks || {})[id] || []).some(c => c.level === 'e'));
   if (!teamIds.length) { msg('اختر فريقاً واحداً على الأقل للإرسال.', false); return; }
   if (!REG_PERIOD.open) { msg('انتهت فترة الإرسال' + (REG_PERIOD.deadline ? ' فى ' + REG_PERIOD.deadline : '') + '.', false); return; }
-  try {
-    await api('submit', { gender: g, regYear, teamIds });
-    UNPICKED.clear();
-    msg('تم إرسال ' + teamIds.length + ' فريق للتسجيل.', true);
-    await dashLoad();
-  } catch (err) { msg(dashErr(err), false); }
+  b.disabled = true;
+  const failed = [];
+  for (const id of teamIds) {
+    try { await api('submit', { gender: g, regYear, teamIds: [id] }); }
+    catch (err) { const t = rowsOf('teams').find(x => x.id === id); failed.push((t ? teamLabelOf(t) : id) + ': ' + dashErr(err)); }
+  }
+  UNPICKED.clear();
+  await dashLoad();
+  const sent = teamIds.length - failed.length;
+  msg('تم إرسال ' + sent + ' فريق كطلب مستقل.' + (failed.length ? ' لم يُرسل: ' + failed.join(' — ') : ''), !failed.length);
 });
 $('teams').addEventListener('change', e => {
   const c = e.target.closest('input.teamPick'); if (!c) return;
