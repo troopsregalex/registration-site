@@ -161,6 +161,15 @@
       <p class="muted">طلبات من القادة وأسماء المستخدمين الذين نسوا رقمهم السرى. أرسل الرابط ليختاروا رقماً جديداً (صالح 48 ساعة ولمرة واحدة).</p>
       <div id="resetList"></div>
       <div id="resetMsg" class="msg"></div>
+      <details style="margin:10px 0"><summary>إنشاء دخول لفريق ليس له دخول بعد</summary>
+        <form id="tlForm" style="margin-top:8px">
+          <div class="row"><input id="tlCode" placeholder="رمز الفريق (مثال T002)" dir="ltr">
+          <input id="tlUser" placeholder="اسم المستخدم" dir="ltr">
+          <input id="tlEmail" placeholder="بريد الفريق" dir="ltr" type="email">
+          <button class="act" type="submit">إنشاء</button></div>
+          <div id="tlMsg" class="msg"></div>
+        </form>
+      </details>
       <h3>فترة التسجيل</h3>
       <p class="muted">الأشهر التى يمكن للفرق اختيارها للتسجيل، وآخر يوم يمكنهم فيه إرسال التسجيل (بتوقيت القاهرة). بعد هذا اليوم يُغلق الإرسال.</p>
       <div id="rpMonths" class="row" style="flex-wrap:wrap;gap:8px"></div>
@@ -243,7 +252,7 @@
 const API = 'https://92-242-188-178.sslip.io';
 const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
 /* the admin actions now on the API (api/src/platform.js); anything else still goes to the Apps Script web app */
-const ADMIN_ON_API = ['resetList', 'resetSend', 'platformLoad', 'dashboardQueue', 'batchReview', 'batchFormsFile', 'requestsList', 'requestUpdate', 'requestDelete',
+const ADMIN_ON_API = ['resetList', 'resetSend', 'troopLoginCreate', 'platformLoad', 'dashboardQueue', 'batchReview', 'batchFormsFile', 'requestsList', 'requestUpdate', 'requestDelete',
   'requestSet', 'churchesAdmin', 'churchAdd', 'sponsorsList', 'sponsorAdd', 'sponsorUpdate', 'sponsorDelete', 'sponsorSetStatus',
   'wsCreate', 'wsResetPin', 'wsSetStatus', 'wsUpdate', 'wsDelete', 'wsImportMembers', 'rebuildIndex', 'adminInvite', 'adminsList', 'regPeriodGet', 'regPeriodSet'];
 const AFF = { M: 'بحرية', F: 'مرشدات', Y: 'فتيان', A: 'جوية' };
@@ -657,9 +666,10 @@ $('createForm').addEventListener('submit', async e => {
       sponsorName: ownAssoc() ? $('cSponsorOwn').value.trim() : $('cSponsorPick').value, sponsorAddress: $('cSponsorAddress').value.trim(), affiliations: affs,
       username: $('cUser').value.trim(), pin: $('cPin').value, email: $('cEmail').value.trim(), loginName: $('cName').value.trim() });
     if (q) await api('requestSet', { id: q.id, status: 'created', workspaceId: made.workspaceId });
-    if (made.mailed === null) msg('تم إنشاء الفريق. الفريق دخل بالاسم والرقم السرى اللذين اختارهما فى الاستمارة.', true);
-    else if (made.mailed) msg('تم إنشاء الفريق، وأُرسلت بيانات الدخول إلى ' + $('cEmail').value.trim() + '.', true);
-    else msg('تم إنشاء الفريق، لكن تعذر إرسال البريد (' + (made.mailError || '') + '). أرسل اسم المستخدم والرقم السرى للفريق يدوياً.', false);
+    const idNote = 'رمز الفريق: ' + made.code + '.';
+    if (made.mailed === null) msg('تم إنشاء الفريق. ' + idNote + ' الفريق دخل بالاسم والرقم السرى اللذين اختارهما فى الاستمارة.', true);
+    else if (made.mailed) msg('تم إنشاء الفريق. ' + idNote + ' أُرسلت بيانات الدخول إلى ' + $('cEmail').value.trim() + '.', true);
+    else msg('تم إنشاء الفريق. ' + idNote + ' تعذر إرسال البريد (' + (made.mailError || '') + '). أرسل اسم المستخدم والرقم السرى للفريق يدوياً.', false);
     $('createBox').classList.add('hidden'); if (q) loadRequests(); loadTroops();
     openImport(made.workspaceId, $('cName').value.trim());
   } catch (err) { msg(explain(err), false); }
@@ -819,10 +829,10 @@ async function loadTroops() {
     TROOPS = w.workspaces;
     const logins = w.logins.filter(l => l.role === 'workspace');
     if (!w.workspaces.length) { $('troops').innerHTML = '<p class="muted">لا توجد فرق بعد.</p>'; return; }
-    $('troops').innerHTML = `<table><thead><tr><th>الفريق</th><th>الكنيسة</th><th>الهيئة المشرفة</th><th>الجمعية</th><th>المستخدم</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>` +
+    $('troops').innerHTML = `<table><thead><tr><th>الرمز</th><th>الفريق</th><th>الكنيسة</th><th>الهيئة المشرفة</th><th>الجمعية</th><th>المستخدم</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>` +
       w.workspaces.map(x => {
         const login = logins.find(l => l.workspaceId === x.id);
-        return `<tr><td>${esc(x.name)}</td><td>${esc(x.church)}</td><td>${esc(x.sponsorType)}: ${esc(x.sponsorName)}<br><span class="muted">${esc(x.sponsorAddress)}</span></td>
+        return `<tr><td dir="ltr"><b>${esc(x.code)}</b></td><td>${esc(x.name)}</td><td>${esc(x.church)}</td><td>${esc(x.sponsorType)}: ${esc(x.sponsorName)}<br><span class="muted">${esc(x.sponsorAddress)}</span></td>
           <td>${(x.affiliations || []).map(c => esc(AFF[c] || c)).join(' + ')}</td><td dir="ltr">${esc(login ? login.username : '')}</td>
           <td>${x.status === 'active' ? 'فعال' : 'موقوف'}</td>
           <td><button class="act quiet" data-t="edit" data-id="${esc(x.id)}">تعديل</button>
@@ -927,6 +937,15 @@ async function loadResets() {
     } catch (err) { $('resetMsg').className = 'msg err'; $('resetMsg').textContent = explain(err); }
   }));
 }
+
+$('tlForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('tlMsg').textContent = '';
+  try {
+    await api('troopLoginCreate', { code: $('tlCode').value.trim(), username: $('tlUser').value.trim(), email: $('tlEmail').value.trim() });
+    $('tlMsg').className = 'msg ok'; $('tlMsg').textContent = 'تم إنشاء الدخول للفريق ' + $('tlCode').value.trim().toUpperCase() + '. أرسل رابط تعيين الرقم السرى من القائمة أعلاه.';
+    $('tlForm').reset(); loadResets();
+  } catch (err) { $('tlMsg').className = 'msg err'; $('tlMsg').textContent = explain(err); }
+});
 
 async function loadAdmins() {
   loadResets().catch(err => { $('resetMsg').className = 'msg err'; $('resetMsg').textContent = explain(err); });
