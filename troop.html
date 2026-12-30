@@ -153,6 +153,11 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
         <div class="pane-head">
           <h3>القادة <span id="leaderCount" class="muted"></span></h3>
           <div class="row">
+            <div class="gtabs" id="leaderGbar" role="group" aria-label="الفرقة">
+              <button type="button" class="act quiet on" data-lg="all">الكل</button>
+              <button type="button" class="act quiet" data-lg="M">بحرية</button>
+              <button type="button" class="act quiet" data-lg="F">مرشدات</button>
+            </div>
             <input type="search" id="leaderSearch" placeholder="بحث بالاسم أو الرقم القومى" aria-label="بحث">
             <select id="leaderIssue" aria-label="تصفية">
               <option value="">كل القادة</option>
@@ -160,8 +165,11 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
             </select>
             <button class="act" type="button" id="btnAddLeader">+ قائد</button>
             <button class="act quiet" type="button" id="btnExportLeaders">Export Excel</button>
+            <button class="act quiet" type="button" id="btnLeaderTemplate">تنزيل قالب القادة</button>
+            <label class="act quiet" style="cursor:pointer">استيراد قادة Excel <input type="file" id="leaderImportFile" accept=".xlsx,.csv,.txt" style="display:none"></label>
           </div>
         </div>
+        <div id="leaderImportBox" class="panel hidden"></div>
         <div class="leaders-grid">
           <div id="leaderList" class="leader-list"></div>
           <div id="leaderEditor" class="leader-editor"></div>
@@ -324,6 +332,7 @@ const ROUTE = {
   submit: d => ['POST', '/batches', d],
   leaderFile: d => ['POST', '/action/leaderFile', d],
   leaderFileUpload: d => ['POST', '/action/leaderFileUpload', d],
+  leaderFileFromUrl: d => ['POST', '/action/leaderFileFromUrl', d],
   proofUpload: d => ['POST', '/action/proofUpload', d],
   batchStep: d => ['POST', '/batches/' + encodeURIComponent(d.id) + '/step', { step: d.step, leaders: d.leaders, proof: d.proof }],
   leaderRequestReview: d => ['POST', '/action/leaderRequestReview', d],
@@ -1124,6 +1133,8 @@ function lockedLeaderIds() {
   return out;
 }
 let selLeader = null;
+/* the leaders pane's own filter: 'all', or the gender M / F (separate from the teams' bar) */
+let LEADER_G = 'all';
 const FILE_CACHE = new Map();
 function fileData(fid) {
   if (!FILE_CACHE.has(fid)) FILE_CACHE.set(fid, api('leaderFile', { fileId: fid }).then(r => ({ mime: r.mime, b64: r.b64 })).catch(e => { FILE_CACHE.delete(fid); throw e; }));
@@ -1140,7 +1151,8 @@ function hydrateFiles(root) {
   });
 }
 function unitsOfLeader(id) {
-  const g = DASH.gender;
+  /* the leader's own gender: a leader is listed under its section whatever bar is showing */
+  const g = (DASH.rows.leaders[id] || {}).gender || DASH.gender;
   return rowsOf('teams').filter(t => (t.gender || 'M') === g && [t.leaderId, t.assistantId, t.assistant2Id].includes(id)).map(teamLabelOf);
 }
 /* the Word form's dropdown lists (same texts as leader.html); an old value that is not in a list is marked */
@@ -1159,8 +1171,9 @@ function regTextOf(nid) { return regsOfNid(nid).map(x => x.regNo + ' · ' + x.se
 /* the list (with its filter and tags) and the editor; a save of one field redraws only the list, so the field keeps its focus */
 function renderLeadersPane() { renderLeaderList(); renderLeaderEditorPane(); }
 function renderLeaderList() {
-  const g = DASH.gender, q = String($('leaderSearch').value || '').trim().toLowerCase();
-  const all = leadersOf(g), iss = $('leaderIssue').value;
+  const q = String($('leaderSearch').value || '').trim().toLowerCase();
+  document.querySelectorAll('#leaderGbar button[data-lg]').forEach(b => b.classList.toggle('on', b.dataset.lg === LEADER_G));
+  const all = LEADER_G === 'all' ? rowsOf('leaders') : leadersOf(LEADER_G), iss = $('leaderIssue').value;
   const base = all.filter(l => !q || String(l.nameAr || '').toLowerCase().includes(q) || digitsOnly(l.nid).includes(digitsOnly(q) || '~'));
   const cnt = k => base.filter(l => k === '*' ? leaderIssuesOf(l).length : LEADER_ISSUES.find(x => x[0] === k)[2](l)).length;
   $('leaderIssue').innerHTML = `<option value="">كل القادة (${base.length})</option><option value="*"${iss === '*' ? ' selected' : ''}>بهم نواقص (${cnt('*')})</option>` +
@@ -1168,7 +1181,7 @@ function renderLeaderList() {
   const list = base.filter(l => !$('leaderIssue').value || ($('leaderIssue').value === '*' ? leaderIssuesOf(l).length : LEADER_ISSUES.find(x => x[0] === $('leaderIssue').value)[2](l)))
     .sort((a, b) => String(a.nameAr || '').localeCompare(String(b.nameAr || ''), 'ar'));
   $('leaderCount').textContent = `(${list.length} من ${all.length})`;
-  $('leaderList').innerHTML = list.map(l => `<button type="button" data-id="${esc(l.id)}" aria-current="${l.id === selLeader}"><span>${esc(l.nameAr || '(بدون اسم)')}</span>
+  $('leaderList').innerHTML = list.map(l => `<button type="button" data-id="${esc(l.id)}" aria-current="${l.id === selLeader}"><span>${esc(l.nameAr || '(بدون اسم)')}</span>${LEADER_G === 'all' ? `<span class="tag">${l.gender === 'F' ? 'مرشدات' : 'بحرية'}</span>` : ''}
     ${leaderIssuesOf(l).map(([, lab]) => `<span class="tag">${esc(lab)}</span>`).join('')}
     ${regsOfNid(l.nid).map(x => `<span class="tag" dir="ltr">${esc(x.regNo)} · ${esc(x.season)}</span>`).join('')}</button>`).join('')
     || '<p class="muted" style="padding:8px">لا يوجد قادة بعد. أضف قائداً بالزر أعلاه، أو يسجلون من صفحة تسجيل القادة وتوافق عليهم من تبويب طلبات القادة.</p>';
@@ -1251,6 +1264,7 @@ function fmtIso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padSt
 
 $('leaderList').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (!b) return; selLeader = b.dataset.id; renderLeadersPane(); });
 ['leaderSearch', 'leaderIssue'].forEach(id => $(id).addEventListener('input', renderLeadersPane));
+document.querySelectorAll('#leaderGbar button[data-lg]').forEach(b => b.addEventListener('click', () => { LEADER_G = b.dataset.lg; renderLeadersPane(); }));
 
 /* save one field (or a whole list) at once; the server checks the national ID and that it is not used twice */
 async function saveLeader(set) {
@@ -1353,6 +1367,218 @@ $('leaderEditor').addEventListener('click', async e => {
   }
 });
 
+/* ---------- leaders: import by the xlsx template (the troop enters the leaders, not each leader on the form) ---------- */
+/* a header matches its key by these names, after nk(): tatweel, alef and ya/alef-maksura variants, spaces */
+const nk = s => String(s == null ? '' : s).replace(/\u0640/g, '').replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+const westDigits = s => String(s == null ? '' : s).replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 1632));
+/* the template's columns, in order: key, header text, names it is also read under */
+const LEADER_IMP_COLS = [
+  ['nameAr', 'الاسم الرباعى بالعربية', ['الاسم', 'الاسم الرباعي', 'الاسم رباعي', 'الأسم', 'الاسم الرباعى بالعربية']],
+  ['nameEn', 'الاسم بالإنجليزية', ['Name in English', 'الاسم الرباعى بالانجليزية']],
+  ['nid', 'الرقم القومى', ['الرقم القومي', 'الرقم القومــي', 'National ID']],
+  ['idIssueDate', 'تاريخ إصدار البطاقة', ['تاريخ الاصدار البطاقة']],
+  ['mobile', 'الموبايل', ['رقم الموبايل', 'Cell Phone']],
+  ['phone', 'موبايل آخر', ['الهاتف', 'تليفون']],
+  ['emailPersonal', 'البريد الإلكترونى', ['البريد الالكترونى', 'E-Mail']],
+  ['address', 'العنوان', ['Address']],
+  ['birthPlace', 'مكان الميلاد', []],
+  ['job', 'الوظيفة', ['Job']],
+  ['jobSector', 'القطاع', ['قطاع']],
+  ['qualification', 'المؤهل العلمى', []],
+  ['qualDate', 'تاريخ المؤهل', []],
+  ['gradFrom', 'جهة التخرج', []],
+  ['scoutQual', 'المؤهل الكشفى', []],
+  ['scoutQualDate', 'تاريخ المؤهل الكشفى', ['تاريخ الأصدار', 'تاريخ الاصدار']],
+  ['currentRole', 'الوظيفة الكشفية الحالية', ['الوظيفة الحالية']],
+  ['body', 'الهيئة المشرفة', []],
+  ['troop', 'الفرقة الكشفية', ['الفرقة الكشفية التابع لها']],
+  ['notes', 'ملاحظات', ['Note']],
+  ['photoUrl', 'رابط الصورة الشخصية', ['Photo url', 'الصورة']],
+  ['idFrontUrl', 'رابط وجه البطاقة', ['Front url']],
+  ['idBackUrl', 'رابط ظهر البطاقة', ['Back url']],
+];
+const LEADER_IMP_LISTS = { jobSector: LEADER_LISTS.sector, scoutQual: LEADER_LISTS.scoutQual };
+/* the link columns and the leader file each one becomes; the server fetches the link (Google Drive only) */
+const LEADER_IMP_FILES = { photoUrl: 'photo', idFrontUrl: 'idFront', idBackUrl: 'idBack' };
+const LINK_OK = /^https:\/\/(drive\.google\.com|docs\.google\.com|drive\.usercontent\.google\.com|([a-z0-9-]+\.)*googleusercontent\.com)\//i;
+const LINK_ERR = { BAD_URL: 'الرابط غير صحيح', URL_HOST: 'الرابط ليس من Google Drive', NOT_PUBLIC: 'الملف غير مشارك بالرابط للجميع (Anyone with the link)',
+  BAD_TYPE: 'نوع الملف غير مسموح (صورة JPG/PNG، أو PDF للبطاقة)', TOO_BIG: 'الملف أكبر من 3 ميجابايت', FETCH_FAILED: 'تعذر تحميل الملف من الرابط' };
+const linkErr = e => LINK_ERR[String(e && e.message || e).split(':')[0]] || dashErr(e);
+function runPool(list, n, fn) {
+  let i = 0;
+  return Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => { while (i < list.length) await fn(list[i++]); }));
+}
+let LEADER_IMP = null;
+/* the first sheet with a header row holding the name and national ID columns (the template's first sheet, or any sheet made the same way) */
+function leaderImportGrid(sheets) {
+  for (const sh of sheets) {
+    const grid = sh.rows || [];
+    for (let hi = 0; hi < Math.min(grid.length, 15); hi++) {
+      const head = (grid[hi] || []).map(nk), cols = {};
+      LEADER_IMP_COLS.forEach(([k, label, alt]) => {
+        const names = [label, ...alt].map(nk), i = head.findIndex(h => h && names.includes(h));
+        if (i >= 0) cols[k] = i;
+      });
+      if (cols.nameAr != null && cols.nid != null) return { grid, hi, cols };
+    }
+  }
+  return null;
+}
+/* the date the page keeps for a leader's ID card: YYYY-MM-DD; a date typed or read from Excel (dd/mm/yyyy, or a serial number) */
+function cardDateOf(v) {
+  const s = westDigits(v).trim();
+  if (!s) return '';
+  let y, m, d, mt = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s) || /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/.exec(s);
+  if (/^\d{5}$/.test(s)) { const dt = new Date(Date.UTC(1899, 11, 30) + (+s) * 864e5); y = dt.getUTCFullYear(); m = dt.getUTCMonth() + 1; d = dt.getUTCDate(); }
+  else if (mt && mt[1].length === 4) { y = +mt[1]; m = +mt[2]; d = +mt[3]; }
+  else if (mt) { d = +mt[1]; m = +mt[2]; y = +mt[3]; }
+  else return null;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+/* the plan: each row is new (create), changes a leader of the troop with the same national ID (update), has nothing new (same), or is refused with its reason */
+function planLeaderImport(sheets) {
+  const g = leaderImportGrid(sheets);
+  if (!g) return null;
+  const { grid, hi, cols } = g, get = (r, k) => cols[k] == null ? '' : String(r[cols[k]] == null ? '' : r[cols[k]]).trim();
+  const existing = {}, locked = lockedLeaderIds(), seen = {}, plan = { create: [], update: [], same: 0, bad: [], warn: [], kept: 0 };
+  rowsOf('leaders').forEach(l => { const n = digitsOnly(l.nid); if (n) existing[n] = l; });
+  for (let gi = hi + 1; gi < grid.length; gi++) {
+    const r = grid[gi] || [], line = gi + 1;
+    if (!r.some(c => String(c == null ? '' : c).trim())) continue;
+    const name = get(r, 'nameAr'), nid = westDigits(get(r, 'nid')).replace(/\D/g, '');
+    if (!name) { plan.bad.push({ line, why: 'الاسم فارغ' }); continue; }
+    const info = nidInfo(nid);
+    if (!info) { plan.bad.push({ line, label: name, why: 'الرقم القومى غير صحيح (14 رقماً ويبدأ بـ 2 أو 3)' }); continue; }
+    if (seen[nid]) { plan.bad.push({ line, label: name, why: `مكرر فى الملف (السطر ${seen[nid]})` }); continue; }
+    seen[nid] = line;
+    const set = { nameAr: name, nid, gender: info.male ? 'M' : 'F' };
+    const idDate = get(r, 'idIssueDate');
+    if (idDate) {
+      const iso = cardDateOf(idDate);
+      if (!iso) { plan.bad.push({ line, label: name, why: 'تاريخ إصدار البطاقة غير صحيح (YYYY-MM-DD أو dd/mm/yyyy)' }); continue; }
+      set.idIssueDate = iso;
+    }
+    LEADER_IMP_COLS.forEach(([k]) => {
+      if (['nameAr', 'nid', 'idIssueDate'].includes(k) || LEADER_IMP_FILES[k]) return;
+      let v = get(r, k);
+      if (!v) return;
+      if (k === 'mobile' || k === 'phone') v = westDigits(v).replace(/\D/g, '');
+      if (k === 'emailPersonal') v = v.toLowerCase();
+      set[k] = v;
+    });
+    /* the file links: a Google Drive link is fetched when the leader is saved; a leader who already has that file keeps it */
+    const files = [];
+    Object.keys(LEADER_IMP_FILES).forEach(k => {
+      const url = get(r, k), field = LEADER_IMP_FILES[k];
+      if (!url) return;
+      if (!LINK_OK.test(url)) { plan.warn.push({ line, label: name, why: `${field}: الرابط ليس من Google Drive، لم يُستورد` }); return; }
+      files.push({ field, url });
+    });
+    const ex = existing[nid];
+    if (ex) {
+      if (locked[ex.id]) { plan.bad.push({ line, label: name, why: 'فى فريق مرسل للتسجيل، لا يمكن تعديله الآن' }); continue; }
+      const kept = files.filter(f => ex[f.field] && ex[f.field].fileId), todo = files.filter(f => !kept.includes(f));
+      plan.kept += kept.length;
+      const changed = {};
+      Object.keys(set).forEach(k => { if (String(ex[k] == null ? '' : ex[k]) !== String(set[k])) changed[k] = set[k]; });
+      if (!Object.keys(changed).length && !todo.length) { plan.same++; continue; }
+      plan.update.push({ id: ex.id, set: changed, files: todo, label: name });
+    } else {
+      plan.create.push({ id: crypto.randomUUID(), set, files, label: name });
+    }
+  }
+  return plan;
+}
+function renderLeaderImport() {
+  const p = LEADER_IMP, n = p.create.length + p.update.length;
+  $('leaderImportBox').classList.remove('hidden');
+  $('leaderImportBox').innerHTML = `<h3 style="margin-top:0">معاينة استيراد القادة</h3>
+    <p>جديد: <b>${p.create.length}</b> · تحديث لقادة موجودين: <b>${p.update.length}</b> · بلا تغيير: <b>${p.same}</b> · مرفوض: <b class="bad">${p.bad.length}</b></p>
+    <p>ملفات من الروابط للتحميل: <b>${p.create.concat(p.update).reduce((a, x) => a + x.files.length, 0)}</b>${p.kept ? ` · موجودة عند القائد فلا تُستبدل: <b>${p.kept}</b>` : ''}</p>
+    ${p.bad.length ? `<details><summary>الصفوف المرفوضة</summary><ul>${p.bad.slice(0, 60).map(b => `<li>سطر ${b.line}${b.label ? ' — ' + esc(b.label) : ''}: ${esc(b.why)}</li>`).join('')}</ul>${p.bad.length > 60 ? `<p class="muted">و${p.bad.length - 60} أخرى</p>` : ''}</details>` : ''}
+    ${p.warn.length ? `<details><summary>روابط لم تُستورد (القائد يُستورد بدونها)</summary><ul>${p.warn.slice(0, 60).map(b => `<li>سطر ${b.line} — ${esc(b.label)}: ${esc(b.why)}</li>`).join('')}</ul></details>` : ''}
+    <p class="muted">الخانات الفارغة فى الملف لا تمسح ما هو محفوظ. القادة الموجودون يُعرفون بالرقم القومى.</p>
+    <div class="row" style="margin-top:8px"><button class="act" type="button" id="btnLImpApply" ${n ? '' : 'disabled'}>استيراد ${n} قائد</button>
+    <button class="act quiet" type="button" id="btnLImpCancel">إلغاء</button></div>`;
+}
+async function applyLeaderImport() {
+  const p = LEADER_IMP, items = p.create.concat(p.update);
+  const jobs = [], linkFail = [];
+  items.forEach(x => x.files.forEach(f => jobs.push({ x, f })));
+  let fetched = 0;
+  try {
+    /* 1. the linked files: the server fetches each one (3 at a time) and keeps it in the troop's folder */
+    if (jobs.length) msg(`جارى تحميل ${jobs.length} ملف من الروابط…`, true);
+    await runPool(jobs, 3, async job => {
+      try {
+        const r = await api('leaderFileFromUrl', { field: job.f.field, url: job.f.url });
+        job.x.set[job.f.field] = { fileId: r.fileId, mime: r.mime };
+      } catch (err) { linkFail.push(`${job.x.label} (${job.f.field}): ${linkErr(err)}`); }
+      fetched++;
+      if (fetched % 5 === 0 || fetched === jobs.length) msg(`جارى تحميل الملفات: ${fetched} من ${jobs.length}`, true);
+    });
+    /* 2. the leaders: new and changed ones, 50 a request; a row with nothing to save is skipped */
+    const save = items.filter(x => Object.keys(x.set).length);
+    let done = 0, refused = 0;
+    for (let i = 0; i < save.length; i += 50) {
+      const part = save.slice(i, i + 50);
+      const r = await api('sync', { changes: part.map(x => ({ t: 'leaders', id: x.id, set: x.set })), since: DASH.rev });
+      DASH.rev = r.rev; applyRows(r.rows || []); refused += r.refused || 0; done += part.length;
+    }
+    LEADER_IMP = null; $('leaderImportBox').classList.add('hidden');
+    dashRender();
+    const out = [`تم استيراد ${done - refused} قائد.`];
+    if (refused) out.push(`${refused} لم يُحفظ لأنه فى فريق مرسل للتسجيل.`);
+    if (linkFail.length) out.push(`ملفات لم تُستورد (${linkFail.length}): ${linkFail.slice(0, 5).join(' — ')}${linkFail.length > 5 ? ' …' : ''}`);
+    msg(out.join(' '), !refused && !linkFail.length);
+  } catch (err) {
+    LEADER_IMP = null; $('leaderImportBox').classList.add('hidden');
+    dashRender();
+    msg('توقف الاستيراد: ' + dashErr(err), false);
+  }
+}
+$('btnLeaderTemplate').addEventListener('click', async () => {
+  const headers = LEADER_IMP_COLS.map(c => c[1]), lists = {};
+  LEADER_IMP_COLS.forEach(([k], i) => { if (LEADER_IMP_LISTS[k]) lists[i] = LEADER_IMP_LISTS[k]; });
+  const help = [
+    ['الحقل', 'المطلوب / الصيغة'],
+    ['الاسم الرباعى بالعربية', 'مطلوب'],
+    ['الرقم القومى', 'مطلوب: 14 رقماً ويبدأ بـ 2 أو 3. الجنس يُحسب منه، ولا يمكن أن يتكرر فى الملف أو فى الفرقة'],
+    ['تاريخ إصدار البطاقة', 'اختيارى: YYYY-MM-DD أو dd/mm/yyyy'],
+    ['الموبايل / موبايل آخر', 'أرقام فقط، مثل 01xxxxxxxxx'],
+    ['القطاع / المؤهل الكشفى', 'اختر من القائمة (نفس قوائم استمارة القائد)'],
+    ['تواريخ المؤهلات', 'نص حر، مثل 2017 أو 04/2025'],
+    ['التحديث', 'القائد الموجود بنفس الرقم القومى يتحدث بالخانات المملوءة فقط'],
+    ['روابط الصور والبطاقات', 'رابط Google Drive (https) لملف مشارك "أى شخص لديه الرابط". الصورة JPG أو PNG، والبطاقة JPG أو PNG أو PDF، حتى 3 ميجابايت'],
+    ['ملف موجود عند القائد', 'لا يُستبدل. يبقى الملف المحفوظ كما هو'],
+  ];
+  const blob = await XLSX.writeXlsxBook([
+    { name: 'القادة', headers, rows: [], opt: { textCols: headers.length, fillCols: headers.length, lists,
+      widths: LEADER_IMP_COLS.map(([k]) => k === 'nid' ? 20 : k === 'nameAr' ? 34 : k === 'address' ? 40 : 18) } },
+    { name: 'تعليمات', headers: help[0], rows: help.slice(1), opt: { widths: [30, 80] } },
+  ]);
+  excelDownload('قالب القادة.xlsx', blob);
+});
+$('leaderImportFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const isX = /\.xlsx$/i.test(f.name);
+    const sheets = isX ? await XLSX.readXlsxSheets(new Uint8Array(await f.arrayBuffer()))
+      : [{ rows: XLSX.parseDelimited(await f.text()) }];
+    const plan = planLeaderImport(sheets);
+    if (!plan) { msg('لم أجد صف عناوين فيه «الاسم الرباعى بالعربية» و«الرقم القومى». استخدم قالب القادة.', false); return; }
+    if (!plan.create.length && !plan.update.length && !plan.bad.length && !plan.same) { msg('الملف لا يحوى قادة.', false); return; }
+    LEADER_IMP = plan; renderLeaderImport();
+  } catch (err) { msg('تعذرت قراءة الملف: ' + (err.message || err), false); }
+});
+$('leaderImportBox').addEventListener('click', async e => {
+  if (e.target.closest('#btnLImpCancel')) { LEADER_IMP = null; $('leaderImportBox').classList.add('hidden'); return; }
+  if (!e.target.closest('#btnLImpApply') || !LEADER_IMP) return;
+  await applyLeaderImport();
+});
+
 /* add a leader by national ID and name; a leader already in the troop is opened instead */
 const dlgLN = $('dlgLeaderNew'), formLN = $('formLeaderNew');
 $('btnAddLeader').addEventListener('click', () => { formLN.reset(); dlgLN.showModal(); $('newLeaderNid').focus(); });
@@ -1366,16 +1592,17 @@ formLN.addEventListener('submit', async e => {
   dlgLN.close();
   if (existing) { selLeader = existing.id; msg('القائد موجود بالفعل فى الفريق.', true); renderLeadersPane(); return; }
   const id = crypto.randomUUID();
-  try { await dashSave([{ t: 'leaders', id, set: { nameAr: name, nid, gender: DASH.gender } }]); selLeader = id; msg('تمت إضافة القائد.', true); }
+  const info = nidInfo(nid);
+  try { await dashSave([{ t: 'leaders', id, set: { nameAr: name, nid, gender: info && !info.male ? 'F' : 'M' } }]); selLeader = id; msg('تمت إضافة القائد.', true); }
   catch (err) { msg(dashErr(err), false); }
   renderLeadersPane();
 });
 $('btnExportLeaders').addEventListener('click', async () => {
-  const g = DASH.gender;
-  const rows = leadersOf(g).map(l => [l.nameAr, digitsOnly(l.nid), digitsOnly(l.mobile), l.emailPersonal, l.address, l.job, l.qualification, unitsOfLeader(l.id).join(' + ')]);
+  const pool = LEADER_G === 'all' ? rowsOf('leaders') : leadersOf(LEADER_G);
+  const rows = pool.map(l => [l.nameAr, digitsOnly(l.nid), digitsOnly(l.mobile), l.emailPersonal, l.address, l.job, l.qualification, unitsOfLeader(l.id).join(' + ')]);
   const blob = await XLSX.writeXlsx(['الاسم بالعربية', 'الرقم القومى', 'الموبايل', 'البريد', 'العنوان', 'الوظيفة', 'آخر مؤهل', 'الفرق'], rows, 'القادة',
     { textCols: 4, widths: [30, 18, 16, 28, 40, 18, 20, 30] });
-  excelDownload(`قادة - ${gName(g)}.xlsx`, blob);
+  excelDownload(`قادة - ${LEADER_G === 'all' ? 'الكل' : gName(LEADER_G)}.xlsx`, blob);
 });
 
 $('sendBar').addEventListener('click', async e => {
