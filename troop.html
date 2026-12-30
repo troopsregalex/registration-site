@@ -78,6 +78,7 @@
   .leader-fields { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 12px; }
   .leader-fields:disabled { opacity: .85; }
   .bad { color: #b42318; }
+  .fieldBad, td.fieldBad { background: #fde3e0; outline: 1px solid #b42318; }
 dialog:modal{overscroll-behavior:contain;width:min(720px,96vw);max-height:96vh;border:1px solid #d9dde4;border-radius:12px;padding:1rem}
 dialog::backdrop{background:rgb(0 0 0 / .5);overflow:hidden;overscroll-behavior:contain}
 dialog h1{font-size:1.15rem;margin:0 0 .4rem}
@@ -554,9 +555,9 @@ function dashRender() {
         <button class="act quiet" data-a="addMember" data-id="${esc(t.id)}">إضافة عضو</button>
         <button class="act warn" data-a="delTeam" data-id="${esc(t.id)}">حذف الفريق</button></div>`}
       ${ms.length ? `<details class="teamMembers"><summary>الأعضاء (${ms.length}) — اضغط للعرض</summary><table><thead><tr><th>الاسم</th><th>الرقم القومى</th><th>الموبايل</th><th>العنوان</th><th></th></tr></thead><tbody>` +
-        ms.map(m => `<tr><td>${esc(m.name)}</td><td dir="ltr">${esc(m.nid)}</td><td dir="ltr">${esc(m.mobile)}</td><td>${esc(m.address)}</td>
+        ms.map(m => { const fi = fieldIssues(m); return `<tr><td class="${fi.name ? 'fieldBad' : ''}" title="${esc(fi.name)}">${esc(m.name)}</td><td dir="ltr" class="${fi.nid ? 'fieldBad' : ''}" title="${esc(fi.nid)}">${esc(m.nid)}</td><td dir="ltr" class="${fi.mobile ? 'fieldBad' : ''}" title="${esc(fi.mobile)}">${esc(m.mobile)}</td><td class="${fi.address ? 'fieldBad' : ''}" title="${esc(fi.address)}">${esc(m.address)}</td>
           <td>${isLocked ? '' : `<button class="act quiet" data-a="editMember" data-id="${esc(m.id)}">تعديل</button>
-          <button class="act warn" data-a="delMember" data-id="${esc(m.id)}">حذف</button>`}</td></tr>`).join('') + '</tbody></table></details>'
+          <button class="act warn" data-a="delMember" data-id="${esc(m.id)}">حذف</button>`}</td></tr>`; }).join('') + '</tbody></table></details>'
         : '<p class="muted">لا يوجد أعضاء بعد.</p>'}
     </div>`;
   }).join('') : '<p class="muted">لا توجد فرق بعد لهذه النوع. اضغط «فريق جديد».</p>';
@@ -893,6 +894,16 @@ function ageOf(info) { if (!info) return ''; const r = regRef(); return Math.flo
 const teamLabelOf = t => t ? `${t.stage} — فريق ${t.number}` : '';
 const teamsOfG = g => rowsOf('teams').filter(t => (t.gender || 'M') === g)
   .sort((a, b) => (stageOrder(g).indexOf(a.stage) - stageOrder(g).indexOf(b.stage)) || (Number(a.number) - Number(b.number)));
+/* which fields of a member are wrong, with the reason (used to highlight them) */
+function fieldIssues(m) {
+  const name = String(m.name || '').trim(), nid = String(m.nid || '').trim(), mob = String(m.mobile || '').trim();
+  return {
+    name: !name ? 'الاسم ناقص' : (name.split(/\s+/).length < 4 ? 'الاسم ليس رباعياً' : ''),
+    nid: !nid ? 'الرقم القومى ناقص' : (!nidInfo(nid) ? 'الرقم القومى غير صحيح (14 رقماً ويبدأ بـ 2 أو 3)' : ''),
+    address: !String(m.address || '').trim() ? 'العنوان ناقص' : '',
+    mobile: !mob ? 'الموبايل ناقص' : (!/^0\d{10}$/.test(mob) ? 'الموبايل لازم 11 رقماً ويبدأ بصفر' : '')
+  };
+}
 function memIssues(m) {
   const out = [], t = DASH.rows.teams[m.teamId];
   if (!String(m.name || '').trim()) out.push('الاسم');
@@ -928,14 +939,14 @@ function renderMembersPane() {
   $('memCount').textContent = `(${shown.length} من ${all.length})`;
   const locked = lockedTeams();
   const rowOf = (m, i) => {
-    const info = nidInfo(m.nid), t = DASH.rows.teams[m.teamId], lk = t && locked[t.id];
+    const info = nidInfo(m.nid), t = DASH.rows.teams[m.teamId], lk = t && locked[t.id], fi = fieldIssues(m);
     return `<tr data-id="${esc(m.id)}">
       <td><input type="checkbox" class="memSel" aria-label="اختيار" ${SELECTED.has(m.id) ? 'checked' : ''}></td>
       <td class="muted">${i + 1}</td>
-      <td><input data-k="name" type="text" value="${esc(m.name)}" aria-label="الاسم" ${lk ? 'disabled' : ''}></td>
-      <td class="col-detail"><input data-k="nid" type="text" class="ltr" value="${esc(m.nid)}" inputmode="numeric" maxlength="14" aria-label="الرقم القومى" ${lk ? 'disabled' : ''}></td>
-      <td class="col-detail"><input data-k="address" type="text" value="${esc(m.address)}" aria-label="العنوان" ${lk ? 'disabled' : ''}></td>
-      <td class="col-detail"><input data-k="mobile" type="text" class="ltr" value="${esc(m.mobile)}" inputmode="tel" aria-label="الموبايل" ${lk ? 'disabled' : ''}></td>
+      <td><input data-k="name" type="text" class="${fi.name ? 'fieldBad' : ''}" title="${esc(fi.name)}" value="${esc(m.name)}" aria-label="الاسم" ${lk ? 'disabled' : ''}></td>
+      <td class="col-detail"><input data-k="nid" type="text" class="ltr ${fi.nid ? 'fieldBad' : ''}" title="${esc(fi.nid)}" value="${esc(m.nid)}" inputmode="numeric" maxlength="14" aria-label="الرقم القومى" ${lk ? 'disabled' : ''}></td>
+      <td class="col-detail"><input data-k="address" type="text" class="${fi.address ? 'fieldBad' : ''}" title="${esc(fi.address)}" value="${esc(m.address)}" aria-label="العنوان" ${lk ? 'disabled' : ''}></td>
+      <td class="col-detail"><input data-k="mobile" type="text" class="ltr ${fi.mobile ? 'fieldBad' : ''}" dir="ltr" title="${esc(fi.mobile)}" value="${esc(m.mobile)}" inputmode="tel" aria-label="الموبايل" ${lk ? 'disabled' : ''}></td>
       <td class="muted" dir="ltr">${info ? info.birth : ''}</td>
       <td>${info ? ageOf(info) : ''}</td>
       <td>${esc(t ? t.stage : '')}</td>
