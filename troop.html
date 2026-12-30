@@ -1400,6 +1400,8 @@ const LEADER_IMP_COLS = [
 const LEADER_IMP_LISTS = { jobSector: LEADER_LISTS.sector, scoutQual: LEADER_LISTS.scoutQual };
 /* the link columns and the leader file each one becomes; the server fetches the link (Google Drive only) */
 const LEADER_IMP_FILES = { photoUrl: 'photo', idFrontUrl: 'idFront', idBackUrl: 'idBack' };
+/* the columns a row cannot be imported without (their headers are highlighted in the template) */
+const LEADER_IMP_REQUIRED = ['nameAr', 'nid'];
 const LINK_OK = /^https:\/\/(drive\.google\.com|docs\.google\.com|drive\.usercontent\.google\.com|([a-z0-9-]+\.)*googleusercontent\.com)\//i;
 const LINK_ERR = { BAD_URL: 'الرابط غير صحيح', URL_HOST: 'الرابط ليس من Google Drive', NOT_PUBLIC: 'الملف غير مشارك بالرابط للجميع (Anyone with the link)',
   BAD_TYPE: 'نوع الملف غير مسموح (صورة JPG/PNG، أو PDF للبطاقة)', TOO_BIG: 'الملف أكبر من 3 ميجابايت', FETCH_FAILED: 'تعذر تحميل الملف من الرابط' };
@@ -1544,6 +1546,7 @@ $('btnLeaderTemplate').addEventListener('click', async () => {
   LEADER_IMP_COLS.forEach(([k], i) => { if (LEADER_IMP_LISTS[k]) lists[i] = LEADER_IMP_LISTS[k]; });
   const help = [
     ['الحقل', 'المطلوب / الصيغة'],
+    ['العناوين البرتقالى', 'مطلوبة: الاسم الرباعى بالعربية والرقم القومى. العناوين الصفراء اختيارية'],
     ['الاسم الرباعى بالعربية', 'مطلوب'],
     ['الرقم القومى', 'مطلوب: 14 رقماً ويبدأ بـ 2 أو 3. الجنس يُحسب منه، ولا يمكن أن يتكرر فى الملف أو فى الفرقة'],
     ['تاريخ إصدار البطاقة', 'اختيارى: YYYY-MM-DD أو dd/mm/yyyy'],
@@ -1556,6 +1559,7 @@ $('btnLeaderTemplate').addEventListener('click', async () => {
   ];
   const blob = await XLSX.writeXlsxBook([
     { name: 'القادة', headers, rows: [], opt: { textCols: headers.length, fillCols: headers.length, lists,
+      required: LEADER_IMP_REQUIRED.map(k => LEADER_IMP_COLS.findIndex(c => c[0] === k)),
       widths: LEADER_IMP_COLS.map(([k]) => k === 'nid' ? 20 : k === 'nameAr' ? 34 : k === 'address' ? 40 : 18) } },
     { name: 'تعليمات', headers: help[0], rows: help.slice(1), opt: { widths: [30, 80] } },
   ]);
