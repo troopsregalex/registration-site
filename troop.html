@@ -197,7 +197,9 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
           <div class="grid2">
             <label>اسم الهيئة / الفريق <input id="sName" maxlength="47"></label>
             <label>القطاع التابع له الهيئة <select id="sSector"></select></label>
-            <label>اسم الهيئة المشرفة <input id="sBody" maxlength="51"></label>
+            <label>اسم الهيئة المشرفة <select id="sSponsorPick" aria-label="اختيار من قائمة الهيئات"></select>
+              <input id="sBody" maxlength="51" style="margin-top:6px"></label>
+            <label>عنوان الهيئة المشرفة <input id="sBodyAddr" maxlength="300"></label>
             <label>عنوان مقر الفريق بالتفصيل <input id="sHq" maxlength="95"></label>
           </div>
           <button class="act" type="submit">حفظ الإعدادات</button>
@@ -333,6 +335,7 @@ const ROUTE = {
   leaderFile: d => ['POST', '/action/leaderFile', d],
   leaderFileUpload: d => ['POST', '/action/leaderFileUpload', d],
   leaderFileFromUrl: d => ['POST', '/action/leaderFileFromUrl', d],
+  sponsors: () => ['GET', '/sponsors'],
   proofUpload: d => ['POST', '/action/proofUpload', d],
   batchStep: d => ['POST', '/batches/' + encodeURIComponent(d.id) + '/step', { step: d.step, leaders: d.leaders, proof: d.proof }],
   leaderRequestReview: d => ['POST', '/action/leaderRequestReview', d],
@@ -704,13 +707,26 @@ $('btnTeamSet').addEventListener('click', () => {
   if (Object.keys(lockedTeams()).length) { msg('الإعدادات مقفلة لأن الفرق مرسلة للتسجيل.', false); return; }
   const v = teamSettings();
   $('sName').value = v.teamName || ''; $('sSector').value = v.sector || '';
-  $('sBody').value = v.body || ''; $('sHq').value = v.hq || '';
+  $('sBody').value = v.body || ''; $('sBodyAddr').value = v.bodyAddress || ''; $('sHq').value = v.hq || '';
+  loadSponsorPick(v.body || '');
   $('teamSetBox').classList.remove('hidden'); $('sName').focus();
+});
+/* the admin's list of sponsors (name and address) to pick from; the team can still type its own, which stays with its forms only */
+let SPONSOR_LIST = null;
+async function loadSponsorPick(current) {
+  try { if (!SPONSOR_LIST) SPONSOR_LIST = (await api('sponsors')).sponsors || []; }
+  catch (err) { SPONSOR_LIST = []; msg(explain(err), false); }
+  $('sSponsorPick').innerHTML = '<option value="">— إدخال خاص بالفريق —</option>' + SPONSOR_LIST.map(x => `<option value="${esc(x.name)}"${x.name === current ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
+}
+$('sSponsorPick').addEventListener('change', e => {
+  const x = SPONSOR_LIST.find(s => s.name === e.target.value);
+  if (!x) return;
+  $('sBody').value = x.name; $('sBodyAddr').value = x.address || '';
 });
 $('sCancel').addEventListener('click', () => $('teamSetBox').classList.add('hidden'));
 $('teamSetForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const value = { teamName: $('sName').value.trim(), sector: $('sSector').value.trim(), body: $('sBody').value.trim(), hq: $('sHq').value.trim() };
+  const value = { teamName: $('sName').value.trim(), sector: $('sSector').value.trim(), body: $('sBody').value.trim(), bodyAddress: $('sBodyAddr').value.trim(), hq: $('sHq').value.trim() };
   if (Object.keys(lockedTeams()).length) { msg('الإعدادات مقفلة لأن الفرق مرسلة للتسجيل.', false); return; }
   try { await dashSave([{ t: 'settings', id: 'teamForm', set: { value: JSON.stringify(value) } }]); $('teamSetBox').classList.add('hidden'); msg('تم حفظ إعدادات الفريق.', true); }
   catch (err) { msg('تعذر الحفظ: ' + err.message); }

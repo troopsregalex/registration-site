@@ -212,11 +212,12 @@
           <button class="act quiet" type="button" id="eCancel">إلغاء</button>
         </form>
       </div>
-      <details class="sponsors">
+      <details class="sponsors" open>
         <summary>الهيئات المشرفة (خيارات إنشاء الفريق)</summary>
         <div id="sponsorRows"></div>
         <form id="sponsorForm" class="row">
           <label>اسم جديد <input id="spName" required maxlength="160" style="min-width:280px"></label>
+          <label>العنوان <input id="spAddr" maxlength="300" style="min-width:320px"></label>
           <button class="act" type="submit">إضافة</button>
         </form>
       </details>
@@ -731,8 +732,8 @@ $('sponsorRows').addEventListener('click', async e => {
 $('sponsorForm').addEventListener('submit', async e => {
   e.preventDefault();
   try {
-    await api('sponsorAdd', { name: $('spName').value.trim() });
-    $('spName').value = ''; msg('تمت إضافة الاسم.', true); loadSponsorChoices();
+    await api('sponsorAdd', { name: $('spName').value.trim(), address: $('spAddr').value.trim() });
+    $('spName').value = ''; $('spAddr').value = ''; msg('تمت إضافة الاسم.', true); loadSponsorChoices();
   } catch (err) { const m = String(err.message || ''); msg(m === 'DUPLICATE' ? 'هذا الاسم موجود بالفعل.' : explain(err), false); }
 });
 loadSponsorChoices();
