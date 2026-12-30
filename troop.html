@@ -49,6 +49,7 @@
   .leader-editor label { display: block; font-size: .9rem; color: #4a5366; margin: 8px 0; }
   @media (max-width: 760px) { .leaders-grid { grid-template-columns: 1fr; } }
   #memTable.hide-details .col-detail { display: none; }
+  #memTable.hide-team .col-team { display: none; }
   /* the name column is kept narrow; the full name shows while the box is focused */
   #memTable th:nth-child(3), #memTable td:nth-child(3) { width: 6em; max-width: 6em; }
   #memTable td:nth-child(3) input { width: 100%; min-width: 0; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
@@ -271,7 +272,7 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
         <div id="importBox" class="panel hidden"></div>
         <div class="tablewrap">
           <table id="memTable">
-            <thead><tr><th><input type="checkbox" id="memAll" aria-label="اختيار الكل"></th><th>#</th><th>الاسم رباعي</th><th class="col-detail">الرقم القومى</th><th class="col-detail">العنوان</th><th class="col-detail">الموبايل</th><th>الميلاد</th><th>السن</th><th>المرحلة</th><th>الفريق</th><th>نشط</th><th>التسجيل</th><th></th></tr></thead>
+            <thead><tr><th><input type="checkbox" id="memAll" aria-label="اختيار الكل"></th><th>#</th><th>الاسم رباعي</th><th class="col-detail">الرقم القومى</th><th class="col-detail">العنوان</th><th class="col-detail">الموبايل</th><th>الميلاد</th><th>السن</th><th class="col-team">المرحلة</th><th class="col-team">الفريق</th><th>نشط</th><th>التسجيل</th><th></th></tr></thead>
             <tbody id="memBody"></tbody>
           </table>
         </div>
@@ -687,14 +688,14 @@ $('memBody').addEventListener('click', e => {
 });
 /* members table: the national ID, address and mobile columns can be collapsed (remembered on this device) */
 function applyMemDetails() {
-  const hidden = localStorage.getItem('memDetailsHidden') === '1';
+  const hidden = localStorage.getItem('memDetailsHidden2') === '1';
   $('memTable').classList.toggle('hide-details', hidden);
   $('btnMemDetails').textContent = hidden ? 'إظهار الرقم القومى والعنوان والموبايل' : 'إخفاء الرقم القومى والعنوان والموبايل';
 }
 $('btnUnitsRefresh').addEventListener('click', async () => { try { await dashLoad(); msg('تم التحديث.', true); } catch (e) { msg(explain(e), false); } });
 $('btnMemRefresh').addEventListener('click', async () => { try { await dashLoad(); msg('تم التحديث.', true); } catch (e) { msg(explain(e), false); } });
 $('btnMemDetails').addEventListener('click', () => {
-  localStorage.setItem('memDetailsHidden', localStorage.getItem('memDetailsHidden') === '1' ? '0' : '1');
+  localStorage.setItem('memDetailsHidden2', localStorage.getItem('memDetailsHidden2') === '1' ? '0' : '1');
   applyMemDetails();
 });
 applyMemDetails();
@@ -938,6 +939,8 @@ function renderMembersPane() {
   }).sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
   $('memCount').textContent = `(${shown.length} من ${all.length})`;
   const locked = lockedTeams();
+  // the team part is shown only for members whose team is registered (sent)
+  $('memTable').classList.toggle('hide-team', !shown.some(m => DASH.rows.teams[m.teamId] && locked[m.teamId]));
   const rowOf = (m, i) => {
     const info = nidInfo(m.nid), t = DASH.rows.teams[m.teamId], lk = t && locked[t.id], fi = fieldIssues(m);
     return `<tr data-id="${esc(m.id)}">
@@ -949,8 +952,8 @@ function renderMembersPane() {
       <td class="col-detail"><input data-k="mobile" type="text" class="ltr ${fi.mobile ? 'fieldBad' : ''}" dir="ltr" title="${esc(fi.mobile)}" value="${esc(m.mobile)}" inputmode="tel" aria-label="الموبايل" ${lk ? 'disabled' : ''}></td>
       <td class="muted" dir="ltr">${info ? info.birth : ''}</td>
       <td>${info ? ageOf(info) : ''}</td>
-      <td>${esc(t ? t.stage : '')}</td>
-      <td><select data-k="teamId" aria-label="الفريق" ${lk ? 'disabled' : ''}><option value="">— بدون فريق —</option>${teams.map(x => `<option value="${esc(x.id)}"${x.id === m.teamId ? ' selected' : ''}>${esc(teamLabelOf(x))}</option>`).join('')}</select></td>
+      <td class="col-team">${esc(t ? t.stage : '')}</td>
+      <td class="col-team"><select data-k="teamId" aria-label="الفريق" ${lk ? 'disabled' : ''}><option value="">— بدون فريق —</option>${teams.map(x => `<option value="${esc(x.id)}"${x.id === m.teamId ? ' selected' : ''}>${esc(teamLabelOf(x))}</option>`).join('')}</select></td>
       <td><input data-k="active" type="checkbox"${m.active !== false ? ' checked' : ''} aria-label="نشط" ${lk ? 'disabled' : ''}></td>
       <td class="muted" dir="ltr">${regTextOf(m.nid)}</td>
       <td>${lk ? '' : '<button class="act warn" type="button" data-act="delMember">✕</button>'}</td></tr>`;
