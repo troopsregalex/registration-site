@@ -906,11 +906,8 @@ function fieldIssues(m) {
   };
 }
 function memIssues(m) {
-  const out = [], t = DASH.rows.teams[m.teamId];
-  if (!String(m.name || '').trim()) out.push('الاسم');
-  if (!m.nid) out.push('الرقم القومى'); else if (!nidInfo(m.nid)) out.push('الرقم القومى غير صحيح');
-  if (m.mobile && !/^0\d{10}$/.test(String(m.mobile).trim())) out.push('الموبايل (11 رقماً يبدأ بصفر)');
-  if (!t) out.push('بدون فريق');
+  const out = [], t = DASH.rows.teams[m.teamId], fi = fieldIssues(m);
+  Object.keys(fi).forEach(k => { if (fi[k]) out.push(fi[k]); });
   return out;
 }
 function membersOfG() {
