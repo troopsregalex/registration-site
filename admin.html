@@ -152,6 +152,14 @@
         <button class="act" type="button" id="rulesSave">حفظ القاعدة</button>
         <span id="rulesMsg" class="msg" role="status"></span>
       </div>
+      <h3>مراحل كل تنظيم (العمر وعدد الأعضاء)</h3>
+      <p class="muted">كل تنظيم له مراحله. المراحل متصلة بالعمر (إلى عمر المرحلة = من عمر التى بعدها)، وتُرتب حسب العمر. الحقول الفارغة اختيارية. التغيير يظهر فورا فى صفحة الفرقة.</p>
+      <div id="bandsEd"></div>
+      <div class="row" style="gap:10px;flex-wrap:wrap">
+        <button class="act" type="button" id="bandsSave">حفظ المراحل</button>
+        <button class="act quiet" type="button" id="bandsReset">استعادة الافتراضى</button>
+        <span id="bandsMsg" class="msg" role="status"></span>
+      </div>
       <h3>الفرق</h3>
       <div id="teamsDir"></div>
       <h3>تسجيل القادة (حسب الموسم)</h3>
@@ -267,7 +275,7 @@
 const API = 'https://92-242-188-178.sslip.io';
 const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
 /* the admin actions now on the API (api/src/platform.js); anything else still goes to the Apps Script web app */
-const ADMIN_ON_API = ['batchIdSheetList', 'batchIdFile', 'resetList', 'resetSend', 'troopLoginCreate', 'platformLoad', 'dashboardQueue', 'batchReview', 'batchFormsFile', 'requestsList', 'requestUpdate', 'requestDelete',
+const ADMIN_ON_API = ['bandsGet', 'bandsSet', 'batchIdSheetList', 'batchIdFile', 'resetList', 'resetSend', 'troopLoginCreate', 'platformLoad', 'dashboardQueue', 'batchReview', 'batchFormsFile', 'requestsList', 'requestUpdate', 'requestDelete',
   'requestSet', 'churchesAdmin', 'churchAdd', 'sponsorsList', 'sponsorAdd', 'sponsorUpdate', 'sponsorDelete', 'sponsorSetStatus',
   'wsCreate', 'wsResetPin', 'wsSetStatus', 'wsUpdate', 'wsDelete', 'wsImportMembers', 'rebuildIndex', 'adminInvite', 'adminsList', 'regPeriodGet', 'regPeriodSet', 'teamsDirectory', 'leaderRegistrations', 'rulesGet', 'rulesSet'];
 const AFF = { M: 'بحرية', F: 'مرشدات', Y: 'فتيان', A: 'جوية' };
@@ -309,7 +317,7 @@ async function api(action, data) {
       const res = await fetch(API + path, { method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + token },
         body: JSON.stringify(d) });
       const out = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(out.error || 'ERROR');
+      if (!res.ok) { const er = new Error(out.error || 'ERROR'); er.details = out.details; throw er; }
       return out;
     }
     const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
@@ -327,6 +335,7 @@ function explain(e) {
     NOTE_REQUIRED: 'اكتب سبب الإرجاع.', USERNAME_TAKEN: 'اسم المستخدم مستخدم بالفعل.', BAD_PIN: 'الرقم السرى 6 أرقام على الأقل.',
     BAD_USERNAME: 'اسم المستخدم: حروف إنجليزية وأرقام فقط (3 إلى 60).', CHURCH_LIMIT: 'وصلت الكنيسة للحد الأقصى.',
     BAD_SHEET_ID: 'معرّف الجدول أو رابطه غير صحيح.', SHEET_NOT_OPEN: 'تعذر فتح الجدول. تأكد أنه مشارك مع حساب المنصة أو عام بالرابط.', NO_HEADER: 'لم أجد صف العناوين (Name وID) فى الجدول.' };
+  if (code === 'BAD_BANDS' || code === 'STAGE_IN_USE') return (code === 'BAD_BANDS' ? 'المراحل غير صحيحة: ' : 'لا يمكن حذف مرحلة فيها فرق: ') + ((e && e.details) || []).join('، ');
   if (code.startsWith('LOCKED')) return 'الحساب مقفل بسبب محاولات خاطئة. حاول بعد ' + (m.split(':')[1] || '15') + ' دقيقة.';
   return table[code] || m;
 }
@@ -997,7 +1006,54 @@ if (token) start().catch(() => { sessionStorage.removeItem('adminToken'); token 
 
 /* ---- directory: teams with entity, and every leader's registrations by season ---- */
 const ENTITY_NAME = { SS: 'الكشافة البحرية (SS)', WAGGGS: 'الكشافة النسائية (WAGGGS)' };
+/* ---- age and size bands per organization ---- */
+const ORGS = { M: 'بحرية', F: 'مرشدات' };
+const BAND_FIELDS = [['stage', 'المرحلة', 'text'], ['min', 'من عمر', 'number'], ['max', 'إلى عمر (فارغ = بلا حد)', 'number'],
+  ['maxMembers', 'أكثر أعضاء', 'number'], ['minMembers', 'أقل أعضاء', 'number'], ['perLeader', 'عضو لكل قائد', 'number'],
+  ['asstAbove', 'مساعد بعد (أعضاء)', 'number'], ['splitMin', 'الحد الأدنى للفصل', 'number']];
+let BANDS_ED = null;
+function drawBands() {
+  $('bandsEd').innerHTML = Object.keys(ORGS).map(g => `<div class="orgBands" data-g="${g}"><h4>${ORGS[g]}</h4>
+    <div style="overflow-x:auto"><table><thead><tr>${BAND_FIELDS.map(f => `<th>${f[1]}</th>`).join('')}<th></th></tr></thead>
+    <tbody>${(BANDS_ED[g] || []).map((b, i) => `<tr data-i="${i}">${BAND_FIELDS.map(([k, , type]) => `<td><input data-k="${k}" type="${type}" value="${esc(b[k] == null ? '' : b[k])}" ${k === 'stage' ? 'style="min-width:9em"' : 'style="width:5.5em"'}></td>`).join('')}<td><button type="button" class="act warn bandDel">حذف</button></td></tr>`).join('')}</tbody></table></div>
+    <button type="button" class="act quiet bandAdd">إضافة مرحلة</button></div>`).join('');
+}
+function readBands() {
+  const out = {};
+  document.querySelectorAll('.orgBands').forEach(box => {
+    out[box.dataset.g] = [...box.querySelectorAll('tbody tr')].map(tr => {
+      const o = {};
+      tr.querySelectorAll('input').forEach(inp => { o[inp.dataset.k] = inp.type === 'number' ? (inp.value === '' ? null : Number(inp.value)) : inp.value.trim(); });
+      return o;
+    });
+  });
+  return out;
+}
+$('bandsEd').addEventListener('click', e => {
+  const add = e.target.closest('.bandAdd'), del = e.target.closest('.bandDel');
+  if (!add && !del) return;
+  BANDS_ED = readBands();
+  const box = (add || del).closest('.orgBands'), g = box.dataset.g;
+  if (add) {
+    const rows = BANDS_ED[g] || [], last = rows[rows.length - 1];
+    rows.push({ stage: '', min: last && last.max != null ? last.max : null, max: null, maxMembers: null, minMembers: null, perLeader: null, asstAbove: null, splitMin: null });
+  } else {
+    BANDS_ED[g].splice(Number(del.closest('tr').dataset.i), 1);
+  }
+  drawBands();
+});
+function bandsMsgSet(text, ok) { $('bandsMsg').className = 'msg ' + (ok ? 'ok' : 'err'); $('bandsMsg').textContent = text; }
+$('bandsSave').addEventListener('click', async () => {
+  bandsMsgSet('', true);
+  try { const r = await api('bandsSet', { bands: readBands() }); BANDS_ED = JSON.parse(JSON.stringify(r.bands)); drawBands(); bandsMsgSet('تم حفظ المراحل.', true); }
+  catch (err) { bandsMsgSet(explain(err), false); }
+});
+$('bandsReset').addEventListener('click', async () => {
+  if (!confirm('استعادة المراحل الافتراضية؟ لن تُحفظ حتى تضغط حفظ المراحل.')) return;
+  const r = await api('bandsGet'); BANDS_ED = JSON.parse(JSON.stringify(r.defaults)); drawBands(); bandsMsgSet('الافتراضى معروض. اضغط حفظ المراحل لتطبيقه.', true);
+});
 async function loadDirectory() {
+  const bandsData = await api('bandsGet'); BANDS_ED = JSON.parse(JSON.stringify(bandsData.bands)); drawBands();
   const [rules, teams, regs] = await Promise.all([api('rulesGet'), api('teamsDirectory'), api('leaderRegistrations')]);
   $('rulesGirls').checked = !!rules.allowGirlsSeaScouts;
   $('teamsDir').innerHTML = teams.teams.length
