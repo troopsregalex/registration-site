@@ -189,6 +189,7 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
       <button class="act quiet" type="button" id="btnUnitsRefresh" title="تحديث الفرق وحالة الاستمارات">تحديث</button>
       <button class="act" type="button" id="btnNewTeam">＋ فريق جديد</button>
       <button class="act quiet" type="button" id="btnPlaceMembers" title="يضع الأعضاء الذين بلا فريق فى الفرق الموجودة، ولا ينشئ فرقاً">توزيع أفراد على الفرق</button>
+      <button class="act quiet" type="button" id="btnDedupe" title="يزيل تكرار الرقم القومى: عضو هو قائد، وأعضاء بنفس الرقم">فحص التكرار وإزالته</button>
       <button class="act quiet" type="button" id="btnTeamsAll" title="يبنى الفرق حسب قواعد المرحلة، بلا قادة بعد">إنشاء كل الفرق حسب القواعد</button>
       <button class="act quiet" type="button" id="btnTeamSet" title="بيانات الفريق التى تظهر فى استمارة التسجيل">إعدادات الفريق</button>
       <div id="teamSetBox" class="panel hidden">
@@ -335,6 +336,7 @@ const ROUTE = {
   leaderFile: d => ['POST', '/action/leaderFile', d],
   leaderFileUpload: d => ['POST', '/action/leaderFileUpload', d],
   leaderFileFromUrl: d => ['POST', '/action/leaderFileFromUrl', d],
+  dedupeTroop: d => ['POST', '/action/dedupeTroop', d],
   sponsors: () => ['GET', '/sponsors'],
   proofUpload: d => ['POST', '/action/proofUpload', d],
   batchStep: d => ['POST', '/batches/' + encodeURIComponent(d.id) + '/step', { step: d.step, leaders: d.leaders, proof: d.proof }],
@@ -472,7 +474,7 @@ const ACTIVE_BATCH = ['submitted', 'approved', 'stamped', 'ready', 'picked_up'];
 const BATCH_STATUS = { submitted: 'مرسلة للمراجعة', approved: 'موافق عليها', stamped: 'مختومة', ready: 'جاهزة للاستلام', picked_up: 'تم الاستلام', registered: 'مسجلة', returned: 'مرتجعة' };
 const DASH = { rev: 0, rows: { teams: {}, members: {}, leaders: {}, submissions: {} }, checks: {}, bands: { M: [], F: [] }, gender: 'M' };
 const dashErr = e => { const m = String(e && e.message || e); const t = { TEAM_ERRORS: 'لا يمكن الإرسال: بعض الفرق بها أخطاء. أصلحها أولاً.', ALREADY_SUBMITTED: 'تم إرسال هذه الدفعة من قبل.',
-  TEAM_LOCKED: 'بعض الفرق مرسلة للتسجيل ولا يمكن تعديلها الآن.', BAD_NID: 'الرقم القومى مطلوب: 14 رقماً ويبدأ بـ 2 أو 3.', DUP_NID: 'هذا الرقم القومى مسجل لقائد آخر فى الفريق.', BAD_TYPE: 'نوع الملف غير مسموح (JPG أو PNG أو PDF).', TOO_BIG: 'الملف كبير جداً.', BAD_FIELD: 'ملف غير معروف.', NOT_ALLOWED: 'غير مسموح.', BAD_YEAR: 'السنة غير صحيحة (مثال: 2026/2027).' };
+  TEAM_LOCKED: 'بعض الفرق مرسلة للتسجيل ولا يمكن تعديلها الآن.', BAD_NID: 'الرقم القومى مطلوب: 14 رقماً ويبدأ بـ 2 أو 3.', DUP_NID: 'هذا الرقم القومى مسجل فى الفرقة (كعضو أو قائد).', DUP_REG: 'بعض الأعضاء أو القادة فى هذا الفريق مسجلون فى طلب آخر لنفس السنة.', BAD_TYPE: 'نوع الملف غير مسموح (JPG أو PNG أو PDF).', TOO_BIG: 'الملف كبير جداً.', BAD_FIELD: 'ملف غير معروف.', NOT_ALLOWED: 'غير مسموح.', BAD_YEAR: 'السنة غير صحيحة (مثال: 2026/2027).' };
   return t[m.split(':')[0]] || explain(e); };
 const rowsOf = t => Object.values(DASH.rows[t]);
 const leadersOf = g => rowsOf('leaders').filter(l => (l.gender || 'M') === g);
@@ -736,8 +738,19 @@ $('btnPlaceMembers').addEventListener('click', async () => {
   try {
     const r = await api('teamsPlace', { regMonth: regMonth(), regYear: regRef().y });
     await dashSave([]);
-    if (!r.placed && !r.left) msg('كل الأعضاء لهم فرق بالفعل.', true);
-    else msg(`تم وضع ${r.placed} عضو فى الفرق${r.left ? '، و' + r.left + ' بلا فريق لأن الفرق ممتلئة أو غير موجودة' : ''}.`, !r.left);
+    const note = (r.removed ? ` حُذف ${r.removed} عضو لأنه قائد.` : '') + (r.kept ? ` ${r.kept} عضو هو قائد لكنه فى فريق مرسل للتسجيل، لم يُحذف.` : '');
+    if (!r.placed && !r.left) msg('كل الأعضاء لهم فرق بالفعل.' + note, true);
+    else msg(`تم وضع ${r.placed} عضو فى الفرق${r.left ? '، و' + r.left + ' بلا فريق لأن الفرق ممتلئة أو غير موجودة' : ''}.` + note, !r.left);
+  } catch (err) { msg(explain(err), false); }
+  finally { b.disabled = false; }
+});
+$('btnDedupe').addEventListener('click', async () => {
+  if (!confirm('إزالة التكرار: يُحذف العضو الذى هو قائد، وتُحذف النسخ المكررة للعضو الواحد (تُبقى نسخة واحدة). متابعة؟')) return;
+  const b = $('btnDedupe'); b.disabled = true;
+  try {
+    const r = await api('dedupeTroop', {});
+    await dashSave([]);
+    msg(`تم: حُذف ${r.leaderCopiesRemoved} عضو لأنه قائد، و${r.duplicatesRemoved} نسخة مكررة.` + (r.leaderCopiesKept ? ` ${r.leaderCopiesKept} عضو قائد فى فريق مرسل للتسجيل لم يُحذف.` : '') + ' أى فريق نزل تحت الحد الأدنى لا يُرسل حتى يكتمل.', true);
   } catch (err) { msg(explain(err), false); }
   finally { b.disabled = false; }
 });
@@ -747,7 +760,8 @@ $('btnTeamsAll').addEventListener('click', async () => {
     const r = await api('teamsCreateAll', { regMonth: regMonth(), regYear: regRef().y });
     await dashSave([]); // bring the new teams into the page
     const counted = r.summary.reduce((x, y) => x + y.members, 0);
-    if (r.created || r.placed) msg(`تم إنشاء ${r.created} فريق بدون قادة، ووُضع ${r.placed} عضو فى الفرق${r.left ? '، و' + r.left + ' بلا فريق لأن الفرق ممتلئة' : ''}. عيّن القادة من الفرق.`, true);
+    const note = (r.removed ? ` حُذف ${r.removed} عضو لأنه قائد.` : '') + (r.kept ? ` ${r.kept} عضو هو قائد لكنه فى فريق مرسل للتسجيل، لم يُحذف.` : '');
+    if (r.created || r.placed) msg(`تم إنشاء ${r.created} فريق بدون قادة، ووُضع ${r.placed} عضو فى الفرق${r.left ? '، و' + r.left + ' بلا فريق لأن الفرق ممتلئة' : ''}. عيّن القادة من الفرق.` + note, true);
     else if (!counted) msg('لم أجد أعضاء لهم جنس وتاريخ ميلاد (أو رقم قومى صحيح). أضف الأعضاء أو استوردهم أولاً.', false);
     else msg('الفرق الموجودة تكفى: ' + r.summary.filter(x => x.members).map(x => `${x.gender === 'M' ? 'بحرية' : 'مرشدات'} ${x.stage}: ${x.members} عضو، ${x.existing} فريق`).join(' | '), true);
   } catch (err) { msg(explain(err), false); }
@@ -1067,12 +1081,18 @@ function planImport(items) {
     return { teamId: free.id, why: '' };
   };
   const ok = [], bad = [];
+  /* an ID is one person in the troop: not a leader's ID, and not twice in the file */
+  const leaderNids = {}, seenFile = {};
+  rowsOf('leaders').forEach(l => { const n = digitsOnly(l.nid); if (n) leaderNids[n] = true; });
   items.forEach(({ cols, r }, i) => {
     const line = i + 2, get = k => (k != null && k >= 0 ? String(r[k] == null ? '' : r[k]).trim() : '');
     const name = get(cols.name), nid = digitsOnly(get(cols.nid)), addr = get(cols.addr), mob = digitsOnly(get(cols.mob));
     if (!name && !nid) return;
     if (!name) return bad.push(`صف ${line}: الاسم فارغ`);
     if (nid && !/^[23]\d{13}$/.test(nid)) return bad.push(`صف ${line}: الرقم القومى ${nid} غير صحيح`);
+    if (nid && leaderNids[nid]) return bad.push(`صف ${line}: الرقم القومى لقائد فى الفرقة، لا يُضاف كعضو`);
+    if (nid && seenFile[nid]) return bad.push(`صف ${line}: مكرر فى الملف (السطر ${seenFile[nid]})`);
+    if (nid) seenFile[nid] = line;
     const info = nid ? nidInfo(nid) : null, g = info ? (info.male ? 'M' : 'F') : DASH.gender;
     const ex = nid ? existing[nid] : null;
     if (ex) {
@@ -1613,7 +1633,9 @@ formLN.addEventListener('submit', async e => {
   if (existing) { selLeader = existing.id; msg('القائد موجود بالفعل فى الفريق.', true); renderLeadersPane(); return; }
   const id = crypto.randomUUID();
   const info = nidInfo(nid);
-  try { await dashSave([{ t: 'leaders', id, set: { nameAr: name, nid, gender: info && !info.male ? 'F' : 'M' } }]); selLeader = id; msg('تمت إضافة القائد.', true); }
+  const asMember = rowsOf('members').some(m => digitsOnly(m.nid) === nid && m.active !== false);
+  try { await dashSave([{ t: 'leaders', id, set: { nameAr: name, nid, gender: info && !info.male ? 'F' : 'M' } }]); selLeader = id;
+    msg(asMember ? 'تمت إضافة القائد. هذا الرقم موجود كعضو، وسيُحذف من الأعضاء عند إنشاء الفرق أو توزيعها.' : 'تمت إضافة القائد.', true); }
   catch (err) { msg(dashErr(err), false); }
   renderLeadersPane();
 });
