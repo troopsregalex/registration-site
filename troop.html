@@ -234,7 +234,7 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
             <label>الاسم <input id="mName" maxlength="56"></label>
             <label>الرقم القومى <input id="mNid" inputmode="numeric" maxlength="14"></label>
             <label>تاريخ الميلاد <input id="mBirth" type="date"></label>
-            <label>الموبايل <input id="mMobile" type="tel" inputmode="tel" maxlength="11"></label>
+            <label>الموبايل <input id="mMobile" class="ltr" dir="ltr" type="tel" inputmode="tel" maxlength="11" pattern="0[0-9]{10}" placeholder="01xxxxxxxxx"></label>
             <label>العنوان <input id="mAddress" maxlength="70"></label>
           </div>
           <button class="act" type="submit">حفظ العضو</button>
@@ -801,6 +801,8 @@ $('memberForm').addEventListener('submit', async e => {
   const name = $('mName').value.trim(), nid = $('mNid').value.trim();
   if (!name) { msg('اكتب اسم العضو.', false); return; }
   if (nid && !/^\d{14}$/.test(nid)) { msg('الرقم القومى 14 رقماً.', false); return; }
+  const mob = $('mMobile').value.trim();
+  if (mob && !/^0\d{10}$/.test(mob)) { msg('الموبايل 11 رقماً ويبدأ بصفر.', false); return; }
   const teamId = $('mTeamSel').value;
   if (!teamId) { msg('اختر الفريق.', false); return; }
   const team = DASH.rows.teams[teamId];
@@ -895,7 +897,7 @@ function memIssues(m) {
   const out = [], t = DASH.rows.teams[m.teamId];
   if (!String(m.name || '').trim()) out.push('الاسم');
   if (!m.nid) out.push('الرقم القومى'); else if (!nidInfo(m.nid)) out.push('الرقم القومى غير صحيح');
-  if (m.mobile && !/^01[0-2,5]\d{8}$/.test(digitsOnly(m.mobile))) out.push('الموبايل');
+  if (m.mobile && !/^0\d{10}$/.test(String(m.mobile).trim())) out.push('الموبايل (11 رقماً يبدأ بصفر)');
   if (!t) out.push('بدون فريق');
   return out;
 }
@@ -1090,6 +1092,7 @@ function planImport(items) {
     if (!name && !nid) return;
     if (!name) return bad.push(`صف ${line}: الاسم فارغ`);
     if (nid && !/^[23]\d{13}$/.test(nid)) return bad.push(`صف ${line}: الرقم القومى ${nid} غير صحيح`);
+    if (mob && !/^0\d{10}$/.test(mob)) return bad.push(`صف ${line}: الموبايل ${mob} لازم 11 رقماً ويبدأ بصفر`);
     if (nid && leaderNids[nid]) return bad.push(`صف ${line}: الرقم القومى لقائد فى الفرقة، لا يُضاف كعضو`);
     if (nid && seenFile[nid]) return bad.push(`صف ${line}: مكرر فى الملف (السطر ${seenFile[nid]})`);
     if (nid) seenFile[nid] = line;
@@ -1153,7 +1156,7 @@ const hasFile = v => !!(v && v.fileId);
 const LEADER_ISSUES = [
   ['nameAr', 'الاسم', l => !String(l.nameAr || '').trim()],
   ['nid', 'الرقم القومى', l => !nidInfo(l.nid)],
-  ['mobile', 'الموبايل', l => !/^01[0125]\d{8}$/.test(digitsOnly(l.mobile))],
+  ['mobile', 'الموبايل (11 رقماً يبدأ بصفر)', l => !/^0\d{10}$/.test(String(l.mobile || '').trim())],
   ['photo', 'الصورة', l => !hasFile(l.photo)],
   ['idFront', 'وجه البطاقة', l => !hasFile(l.idFront)],
   ['idBack', 'ظهر البطاقة', l => !hasFile(l.idBack)],
@@ -1266,7 +1269,7 @@ function renderLeaderEditor(l) {
       ${inp('job', 'الوظيفة الحالية', l.job, 'maxlength="51"')}
       ${sel('jobSector', 'القطاع التابع له الوظيفة', LEADER_LISTS.sector, l.jobSector)}
       ${inp('phone', 'التليفون', l.phone, 'class="ltr" inputmode="tel" maxlength="11"')}
-      ${inp('mobile', 'الموبايل', l.mobile, 'class="ltr" inputmode="tel" maxlength="11" pattern="01[0-9]{9}"')}
+      ${inp('mobile', 'الموبايل', l.mobile, 'class="ltr" dir="ltr" inputmode="tel" maxlength="11" pattern="0[0-9]{10}"')}
       ${inp('qualification', 'المؤهل العلمى', l.qualification, 'maxlength="46"')}
       <label>تاريخ المؤهل <input type="date" data-lk="qualDate" value="${esc(l.qualDate)}"></label>
       ${inp('gradFrom', 'جهة التخرج', l.gradFrom, 'maxlength="60"')}
