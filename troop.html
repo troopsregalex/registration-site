@@ -1472,7 +1472,7 @@ const LEADER_IMP_FILES = { photoUrl: 'photo', idFrontUrl: 'idFront', idBackUrl: 
 const LEADER_IMP_REQUIRED = ['nameAr', 'nid'];
 const LINK_OK = /^https:\/\/(drive\.google\.com|docs\.google\.com|drive\.usercontent\.google\.com|([a-z0-9-]+\.)*googleusercontent\.com)\//i;
 const LINK_ERR = { BAD_URL: 'الرابط غير صحيح', URL_HOST: 'الرابط ليس من Google Drive', NOT_PUBLIC: 'الملف غير مشارك بالرابط للجميع (Anyone with the link)',
-  BAD_TYPE: 'نوع الملف غير مسموح (صورة JPG/PNG، أو PDF للبطاقة)', TOO_BIG: 'الملف أكبر من 3 ميجابايت', FETCH_FAILED: 'تعذر تحميل الملف من الرابط' };
+  BAD_TYPE: 'نوع الملف غير مسموح (صورة JPG/PNG، أو PDF للبطاقة)', TOO_BIG: 'الملف أكبر من 10 ميجابايت', FETCH_FAILED: 'تعذر تحميل الملف من الرابط' };
 const linkErr = e => LINK_ERR[String(e && e.message || e).split(':')[0]] || dashErr(e);
 function runPool(list, n, fn) {
   let i = 0;
@@ -1621,7 +1621,7 @@ $('btnLeaderTemplate').addEventListener('click', async () => {
     ['القطاع / المؤهل الكشفى', 'اختر من القائمة (نفس قوائم استمارة القائد)'],
     ['تواريخ المؤهلات', 'نص حر، مثل 2017 أو 04/2025'],
     ['التحديث', 'القائد الموجود بنفس الرقم القومى يتحدث بالخانات المملوءة فقط'],
-    ['روابط الصور والبطاقات', 'رابط Google Drive (https) لملف مشارك "أى شخص لديه الرابط". الصورة JPG أو PNG، والبطاقة JPG أو PNG أو PDF، حتى 3 ميجابايت'],
+    ['روابط الصور والبطاقات', 'رابط Google Drive (https) لملف مشارك "أى شخص لديه الرابط". الصورة JPG أو PNG، والبطاقة JPG أو PNG أو PDF، حتى 10 ميجابايت'],
     ['ملف موجود عند القائد', 'لا يُستبدل. يبقى الملف المحفوظ كما هو'],
   ];
   const blob = await XLSX.writeXlsxBook([
