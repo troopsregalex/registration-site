@@ -37,7 +37,7 @@
 </main>
 <script>
 /* Read-only view of one troop for the platform admin. Opened from the admin page (same browser tab session). */
-const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspUInFwdGEOHVFKzDa4CEVBGmPhrEHDluoYv2C4yuO09bpgaQ/exec';
+
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TEAM_G = { M: 'بحرية', F: 'مرشدات' }, PERSON_G = { M: 'ذكر', F: 'أنثى' };
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -46,12 +46,14 @@ const token = sessionStorage.getItem('adminToken') || '';
 let DATA = null, BANDS = {};
 
 function fail(text) { document.getElementById('out').innerHTML = `<p class="msg">${esc(text)}</p>`; }
+/* the platform API (the same one the admin page uses): POST /admin/<action> with the admin's bearer token */
+const API = 'https://92-242-188-178.sslip.io';
 async function call(action, data) {
-  const res = await fetch(APP_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action, data, token }) });
-  const out = await res.json();
-  if (out.error) throw new Error(out.error);
-  return out.value;
+  const res = await fetch(API + '/admin/' + action, { method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify(data || {}) });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error || 'ERROR');
+  return out;
 }
 function section(title, count, heads, rowsHtml) {
   return `<section><h2>${title} <span class="count">(${count})</span></h2>` + (count
