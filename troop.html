@@ -1065,6 +1065,18 @@ function sheetRows(sheets) {
   });
   return out;
 }
+/* the API takes at most 10 KB a request: the changes go in parts of up to 8 KB (measured in UTF-8 bytes, Arabic is 2 bytes) */
+function partsByBytes(list, toChange) {
+  const enc = new TextEncoder(), parts = [];
+  let cur = [], size = 0;
+  list.forEach(x => {
+    const n = enc.encode(JSON.stringify(toChange(x))).length + 1;
+    if (cur.length && size + n > 8000) { parts.push(cur); cur = []; size = 0; }
+    cur.push(x); size += n;
+  });
+  if (cur.length) parts.push(cur);
+  return parts;
+}
 $('importFile').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
@@ -1149,13 +1161,19 @@ $('importBox').addEventListener('click', async e => {
   if (e.target.closest('#btnImportCancel')) { IMPORT = null; $('importBox').classList.add('hidden'); return; }
   if (!e.target.closest('#btnImportApply') || !IMPORT) return;
   const rows = IMPORT.ok;
+  let saved = 0, refused = 0;
   try {
-    const r = await api('sync', { changes: rows.map(x => ({ t: 'members', id: x.id, set: x.set })), since: DASH.rev });
-    DASH.rev = r.rev; applyRows(r.rows || []);
+    for (const part of partsByBytes(rows, x => ({ t: 'members', id: x.id, set: x.set }))) {
+      const r = await api('sync', { changes: part.map(x => ({ t: 'members', id: x.id, set: x.set })), since: DASH.rev });
+      DASH.rev = r.rev; applyRows(r.rows || []); refused += r.refused || 0; saved += part.length;
+    }
     await dashChecks(); dashRender();
     IMPORT = null; $('importBox').classList.add('hidden');
-    msg(r.refused ? `تم الاستيراد. ${r.refused} صف لم يُحفظ لأن فريقه مرسل للتسجيل.` : `تم استيراد ${rows.length} صف.`, !r.refused);
-  } catch (err) { msg(dashErr(err), false); }
+    msg(refused ? `تم الاستيراد. ${refused} صف لم يُحفظ لأن فريقه مرسل للتسجيل.` : `تم استيراد ${rows.length} صف.`, !refused);
+  } catch (err) {
+    await dashChecks().catch(() => {}); dashRender();
+    msg((saved ? `تم حفظ ${saved} من ${rows.length} صف، ثم: ` : '') + dashErr(err), false);
+  }
 });
 
 /* ---------- leaders: list with issues and filter, and the editor (as in the SGWEN portal) ---------- */
@@ -1574,8 +1592,7 @@ async function applyLeaderImport() {
     /* 2. the leaders: new and changed ones, 50 a request; a row with nothing to save is skipped */
     const save = items.filter(x => Object.keys(x.set).length);
     let done = 0, refused = 0;
-    for (let i = 0; i < save.length; i += 50) {
-      const part = save.slice(i, i + 50);
+    for (const part of partsByBytes(save, x => ({ t: 'leaders', id: x.id, set: x.set }))) {
       const r = await api('sync', { changes: part.map(x => ({ t: 'leaders', id: x.id, set: x.set })), since: DASH.rev });
       DASH.rev = r.rev; applyRows(r.rows || []); refused += r.refused || 0; done += part.length;
     }
