@@ -80,6 +80,7 @@
       <button type="button" data-tab="churches">الكنائس</button>
       <button type="button" data-tab="links">الروابط</button>
       <button id="refreshAll" type="button" title="تحديث الصفحة الحالية من الخادم">تحديث</button>
+      <span id="whoami" class="muted" style="align-self:center"></span>
       <button type="button" id="logout">خروج</button>
     </nav>
   </header>
@@ -170,6 +171,17 @@
       <h2 style="margin-top:0">المشرفون</h2>
       <p class="muted">المشرف يدخل من صفحة الإدارة. أضف مشرفاً بالاسم والبريد وسيصله رابط لمرة واحدة لاختيار الرقم السرى (صالح 48 ساعة).</p>
       <div id="admins"></div>
+      <div id="adminsMsg" class="msg" role="status"></div>
+      <section id="adminEdit" class="hidden">
+        <h3>تعديل المشرف <span id="aeUser" dir="ltr"></span></h3>
+        <form id="adminEditForm" class="row">
+          <label>الاسم <input id="aeName" required maxlength="60"></label>
+          <label>البريد الإلكترونى <input id="aeEmail" type="email" required maxlength="120" dir="ltr"></label>
+          <button type="submit">حفظ</button>
+          <button type="button" id="aeCancel">إلغاء</button>
+        </form>
+        <div id="aeMsg" class="msg" role="status"></div>
+      </section>
       <h3>إضافة مشرف</h3>
       <form id="adminForm" class="row">
         <label>الاسم <input id="adName" required maxlength="60"></label>
@@ -277,7 +289,7 @@ const APP_URL = 'https://script.google.com/macros/s/AKfycbyVXNEBvBXrBH6qUFTQMspU
 /* the admin actions now on the API (api/src/platform.js); anything else still goes to the Apps Script web app */
 const ADMIN_ON_API = ['bandsGet', 'bandsSet', 'batchIdSheetList', 'batchIdFile', 'resetList', 'resetSend', 'troopLoginCreate', 'platformLoad', 'dashboardQueue', 'batchReview', 'batchFormsFile', 'requestsList', 'requestUpdate', 'requestDelete',
   'requestSet', 'churchesAdmin', 'churchAdd', 'sponsorsList', 'sponsorAdd', 'sponsorUpdate', 'sponsorDelete', 'sponsorSetStatus',
-  'wsCreate', 'wsResetPin', 'wsSetStatus', 'wsUpdate', 'wsDelete', 'wsImportMembers', 'rebuildIndex', 'adminInvite', 'adminsList', 'regPeriodGet', 'regPeriodSet', 'teamsDirectory', 'leaderRegistrations', 'rulesGet', 'rulesSet'];
+  'wsCreate', 'wsResetPin', 'wsSetStatus', 'wsUpdate', 'wsDelete', 'wsImportMembers', 'rebuildIndex', 'adminInvite', 'adminsList', 'adminUpdate', 'adminSetDisabled', 'adminResetPin', 'adminDelete', 'regPeriodGet', 'regPeriodSet', 'teamsDirectory', 'leaderRegistrations', 'rulesGet', 'rulesSet'];
 const AFF = { M: 'بحرية', F: 'مرشدات', Y: 'فتيان', A: 'جوية' };
 const STATUS = { submitted: 'مرسلة', approved: 'موافق عليها', stamped: 'مختومة', ready: 'جاهزة للاستلام', picked_up: 'تم الاستلام', registered: 'مسجلة', returned: 'مرتجعة' };
 const REQ = { new: 'جديد', approved: 'موافق عليه', created: 'تم إنشاء الفريق', rejected: 'مرفوض' };
@@ -330,7 +342,7 @@ async function api(action, data) {
 function explain(e) {
   const m = String(e && e.message || e);
   const code = m.split(':')[0];
-  const table = { NO_SESSION: 'انتهت الجلسة. سجل الدخول مرة أخرى.', BAD_LOGIN: 'اسم المستخدم أو الرقم السرى غير صحيح.',
+  const table = { NO_SESSION: 'انتهت الجلسة. سجل الدخول مرة أخرى.', BAD_LOGIN: 'اسم المستخدم أو الرقم السرى غير صحيح.', BAD_EMAIL: 'البريد الإلكترونى غير صحيح.', NOT_FOUND: 'لم أجد هذا المشرف.',
     NOT_ALLOWED: 'غير مسموح.', BAD_STATE: 'الحالة الحالية لا تسمح بهذه الخطوة.', NOT_PRINTED: 'اطبع الدفعة أولاً.', NO_MONTHS: 'اختر شهراً واحداً على الأقل.', BAD_DEADLINE: 'تاريخ الموعد غير صحيح.', REG_CLOSED: 'انتهت فترة الإرسال.',
     NOTE_REQUIRED: 'اكتب سبب الإرجاع.', USERNAME_TAKEN: 'اسم المستخدم مستخدم بالفعل.', BAD_PIN: 'الرقم السرى 6 أرقام على الأقل.',
     BAD_USERNAME: 'اسم المستخدم: حروف إنجليزية وأرقام فقط (3 إلى 60).', CHURCH_LIMIT: 'وصلت الكنيسة للحد الأقصى.',
@@ -359,6 +371,8 @@ async function start() {
   const who = await api('platformLoad');
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   window.DATA = who;
+  window.ME = who.me || {};
+  $('whoami').textContent = ME.name ? ME.name + (ME.username ? ' (' + ME.username + ')' : '') : (ME.username || '');
   $('cSponsorType').innerHTML = SPONSOR_TYPES.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
   show('queue');
 }
@@ -1118,9 +1132,53 @@ async function loadAdmins() {
   loadResets().catch(err => { $('resetMsg').className = 'msg err'; $('resetMsg').textContent = explain(err); });
   loadPeriod().catch(err => { $('rpMsg').className = 'msg err'; $('rpMsg').textContent = explain(err); });
   const r = await api('adminsList');
-  $('admins').innerHTML = r.admins.length ? `<table><thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>الحالة</th><th>آخر دخول</th></tr></thead><tbody>${r.admins.map(a =>
-    `<tr><td>${esc(a.name)}</td><td dir="ltr">${esc(a.username)}</td><td>${a.pending ? 'فى انتظار الرقم السرى' : 'نشط'}</td><td>${a.lastLogin ? esc(a.lastLogin.slice(0, 16).replace('T', ' ')) : '—'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">لا يوجد مشرفون.</p>';
+  window.ADMINS = r.admins;
+  const sup = !!(window.ME && ME.superAdmin);
+  const statusOf = a => a.disabled ? 'موقوف' : a.pending ? 'فى انتظار الرقم السرى' : 'نشط';
+  const actionsOf = a => {
+    if (!sup) return '';
+    const locked = a.username === 'yboctor'; // the super admin is not disabled or removed
+    return `<td class="nowrap"><button type="button" data-act="edit">تعديل</button> <button type="button" data-act="reset">رابط الرقم السرى</button>` +
+      (locked ? '' : ` <button type="button" data-act="toggle">${a.disabled ? 'تفعيل' : 'إيقاف'}</button> <button type="button" data-act="delete">حذف</button>`) + '</td>';
+  };
+  $('admins').innerHTML = r.admins.length ? `<table><thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>البريد</th><th>الحالة</th><th>آخر دخول</th>${sup ? '<th></th>' : ''}</tr></thead><tbody>${r.admins.map(a =>
+    `<tr data-user="${esc(a.username)}"><td>${esc(a.name)}</td><td dir="ltr">${esc(a.username)}</td><td dir="ltr">${esc(a.email) || '—'}</td><td>${statusOf(a)}</td><td>${a.lastLogin ? esc(a.lastLogin.slice(0, 16).replace('T', ' ')) : '—'}</td>${actionsOf(a)}</tr>`).join('')}</tbody></table>` : '<p class="muted">لا يوجد مشرفون.</p>';
+  if (!sup) $('adminsMsg').textContent = '';
 }
+const adminsMsg = (text, ok) => { $('adminsMsg').className = 'msg ' + (ok ? 'ok' : 'err'); $('adminsMsg').textContent = text; };
+/* the super admin's buttons on each row */
+$('admins').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const username = b.closest('tr').dataset.user, act = b.dataset.act;
+  const a = (window.ADMINS || []).find(x => x.username === username); if (!a) return;
+  try {
+    if (act === 'edit') {
+      $('aeUser').textContent = a.username; $('aeName').value = a.name; $('aeEmail').value = a.email; $('aeMsg').textContent = '';
+      $('adminEdit').classList.remove('hidden'); $('aeName').focus();
+    } else if (act === 'reset') {
+      const r = await api('adminResetPin', { username });
+      adminsMsg(r.mailed ? 'تم إرسال رابط اختيار الرقم السرى إلى بريد ' + a.username + '.' : 'لم تُرسل الرسالة (' + (r.mailError || 'البريد غير متاح') + '). الرابط: ' + r.link, !!r.mailed);
+    } else if (act === 'toggle') {
+      await api('adminSetDisabled', { username, disabled: !a.disabled });
+      adminsMsg(a.disabled ? 'تم تفعيل ' + a.username + '.' : 'تم إيقاف ' + a.username + '، ولن يستطيع الدخول.', true);
+      loadAdmins();
+    } else if (act === 'delete') {
+      if (!confirm('حذف المشرف ' + a.username + ' نهائياً؟')) return;
+      await api('adminDelete', { username });
+      adminsMsg('تم حذف ' + a.username + '.', true);
+      loadAdmins();
+    }
+  } catch (err) { adminsMsg(explain(err), false); }
+});
+$('adminEditForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('aeMsg').textContent = '';
+  try {
+    await api('adminUpdate', { username: $('aeUser').textContent, name: $('aeName').value.trim(), email: $('aeEmail').value.trim() });
+    $('adminEdit').classList.add('hidden'); adminsMsg('تم حفظ بيانات ' + $('aeUser').textContent + '.', true);
+    loadAdmins();
+  } catch (err) { $('aeMsg').className = 'msg err'; $('aeMsg').textContent = explain(err); }
+});
+$('aeCancel').addEventListener('click', () => $('adminEdit').classList.add('hidden'));
 $('adminForm').addEventListener('submit', async e => {
   e.preventDefault();
   $('adMsg').textContent = '';
